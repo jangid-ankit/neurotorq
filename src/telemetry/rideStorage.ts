@@ -1,0 +1,166 @@
+import {
+  DocumentDirectoryPath,
+  appendFile,
+  exists,
+  mkdir,
+  readFile,
+  unlink,
+  writeFile,
+} from '@dr.pogodin/react-native-fs';
+import Share from 'react-native-share';
+import { UartEndpoints } from '../bluetooth/types';
+import {
+  RIDE_CSV_HEADER,
+  RideCsvRow,
+  RideSummary,
+  formatRideFileName,
+  serializeRideCsvRow,
+} from './csvFormat';
+import { DEFAULT_FUEL_TANK, FuelTankState } from './fuelEstimator';
+
+export interface SavedAdapterInfo {
+  deviceId: string;
+  name: string | null;
+  endpoints: UartEndpoints;
+}
+
+export interface PersistedAppState {
+  fuelTank: FuelTankState;
+  lastAdapter: SavedAdapterInfo | null;
+}
+
+const BASE_DIR = `${DocumentDirectoryPath}/neurotorq`;
+const RIDES_DIR = `${BASE_DIR}/rides`;
+const INDEX_PATH = `${BASE_DIR}/rides_index.json`;
+const STATE_PATH = `${BASE_DIR}/app_state.json`;
+
+async function ensureDirs(): Promise<void> {
+  if (!(await exists(BASE_DIR))) {
+    await mkdir(BASE_DIR);
+  }
+  if (!(await exists(RIDES_DIR))) {
+    await mkdir(RIDES_DIR);
+  }
+}
+
+export async function loadAppState(): Promise<PersistedAppState> {
+  try {
+    await ensureDirs();
+    if (!(await exists(STATE_PATH))) {
+      return {
+        fuelTank: { ...DEFAULT_FUEL_TANK, lastRefillAtMs: Date.now() },
+        lastAdapter: null,
+      };
+    }
+    const raw = await readFile(STATE_PATH, 'utf8');
+    const parsed = JSON.parse(raw) as Partial<PersistedAppState>;
+    return {
+      fuelTank: parsed.fuelTank
+        ? { ...DEFAULT_FUEL_TANK, ...parsed.fuelTank }
+        : { ...DEFAULT_FUEL_TANK, lastRefillAtMs: Date.now() },
+      lastAdapter: parsed.lastAdapter ?? null,
+    };
+  } catch {
+    return {
+      fuelTank: { ...DEFAULT_FUEL_TANK, lastRefillAtMs: Date.now() },
+      lastAdapter: null,
+    };
+  }
+}
+
+export async function saveAppState(state: PersistedAppState): Promise<void> {
+  await ensureDirs();
+  await writeFile(STATE_PATH, JSON.stringify(state, null, 2), 'utf8');
+}
+
+export async function loadRidesIndex(): Promise<RideSummary[]> {
+  try {
+    await ensureDirs();
+    if (!(await exists(INDEX_PATH))) {
+      return [];
+    }
+    const raw = await readFile(INDEX_PATH, 'utf8');
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as RideSummary[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function saveRidesIndex(rides: RideSummary[]): Promise<void> {
+  await ensureDirs();
+  await writeFile(INDEX_PATH, JSON.stringify(rides, null, 2), 'utf8');
+}
+
+export async function createRideFile(startedAtMs: number): Promise<RideSummary> {
+  await ensureDirs();
+  const fileName = formatRideFileName(startedAtMs);
+  const filePath = `${RIDES_DIR}/${fileName}`;
+  await writeFile(filePath, `${RIDE_CSV_HEADER}\n`, 'utf8');
+
+  const summary: RideSummary = {
+    id: `ride_${startedAtMs}`,
+    fileName,
+    filePath,
+    startedAtMs,
+    endedAtMs: null,
+    rowCount: 0,
+    errorCount: 0,
+    estFuelUsedL: 0,
+    distanceEstKm: 0,
+    maxRpm: 0,
+    maxSpeedKmh: 0,
+    maxOilTempC: null,
+    milOn: null,
+    dtcCount: null,
+    milDistanceKm: null,
+  };
+
+  const existing = await loadRidesIndex();
+  await saveRidesIndex([summary, ...existing]);
+  return summary;
+}
+
+export async function appendRideRows(
+  filePath: string,
+  rows: RideCsvRow[],
+): Promise<void> {
+  if (rows.length === 0) {
+    return;
+  }
+  const chunk = `${rows.map(serializeRideCsvRow).join('\n')}\n`;
+  await appendFile(filePath, chunk, 'utf8');
+}
+
+export async function upsertRideSummary(summary: RideSummary): Promise<void> {
+  const existing = await loadRidesIndex();
+  const idx = existing.findIndex(r => r.id === summary.id);
+  const next =
+    idx === -1
+      ? [summary, ...existing]
+      : existing.map((r, i) => (i === idx ? summary : r));
+  await saveRidesIndex(next);
+}
+
+export async function deleteRide(summary: RideSummary): Promise<RideSummary[]> {
+  try {
+    if (await exists(summary.filePath)) {
+      await unlink(summary.filePath);
+    }
+  } catch {
+    // Ignore missing file on delete
+  }
+  const existing = await loadRidesIndex();
+  const next = existing.filter(r => r.id !== summary.id);
+  await saveRidesIndex(next);
+  return next;
+}
+
+export async function shareRideCsv(summary: RideSummary): Promise<void> {
+  await Share.open({
+    title: summary.fileName,
+    url: `file://${summary.filePath}`,
+    type: 'text/csv',
+    filename: summary.fileName.replace(/\.csv$/, ''),
+  });
+}

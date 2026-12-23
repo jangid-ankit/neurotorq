@@ -1,0 +1,1193 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 54;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		07332F05959E4DB0A6228E3F /* JetBrainsMono-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = FF9D2CC3DF0F4073AB223CC1 /* JetBrainsMono-Regular.ttf */; };
+		12AF82A15E3F4E718F83B5CB /* Fraunces-Italic.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 5CA7744EABD04174A8E4568B /* Fraunces-Italic.ttf */; };
+		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
+		1A0D5411C2B6438BA6761FA8 /* Fraunces-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = E99C8033A91D40AB8D2BD167 /* Fraunces-Medium.ttf */; };
+		212EA6EA37D90DE18EF6282E /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */; };
+		3B10D24523854FB69C0BBFD0 /* Fraunces-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = EF0088E7A2A54A98B6421742 /* Fraunces-Regular.ttf */; };
+		3EDC514D4078B7A89BED1E2B /* LlamaMetalGateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6CA3E88E37942C2F4847E70 /* LlamaMetalGateTests.swift */; };
+		468C5914EED04BB8A4C21D62 /* Inter-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 31A359F6A91445EA88D5326B /* Inter-Medium.ttf */; };
+		525EFBDA6DC64C2BBE87063A /* JetBrainsMono-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 9FFFE5CF13C04970AB5BF8BF /* JetBrainsMono-Medium.ttf */; };
+		64C7CA9A61E64268BEC1A3BE /* Inter-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 1C8910232AC14C2091248E32 /* Inter-Bold.ttf */; };
+		65381C9733F64DF8AAF06FFE /* Fraunces-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = EF0088E7A2A54A98B6421742 /* Fraunces-Regular.ttf */; };
+		679844FBFADE47DFB98400F3 /* Fraunces-MediumItalic.ttf in Resources */ = {isa = PBXBuildFile; fileRef = EE113D56B0AD433688D66860 /* Fraunces-MediumItalic.ttf */; };
+		761780ED2CA45674006654EE /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EC2CA45674006654EE /* AppDelegate.swift */; };
+		76C57660BD9A47C38737D8FD /* Inter-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 5D438B7E51F640E5B4532B88 /* Inter-Regular.ttf */; };
+		81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */; };
+		957BAF347AA43EA61C0B1EC2 /* LlamaMetalGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF2683BD3A5A47E1D34C52E9 /* LlamaMetalGate.swift */; };
+		98A9C9EC8A4B4D7C9F59C8FE /* Inter-Thin.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 93A7641D83984354A782059B /* Inter-Thin.ttf */; };
+		9AE3DCE490A24E01AA31653A /* Inter-Light.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AE37F4EB27084262BAE95F85 /* Inter-Light.ttf */; };
+		9BD11C540B6D45308B7727A2 /* Fraunces-MediumItalic.ttf in Resources */ = {isa = PBXBuildFile; fileRef = EE113D56B0AD433688D66860 /* Fraunces-MediumItalic.ttf */; };
+		A81001102E92E09600935976 /* KeepAwakeModule.mm in Sources */ = {isa = PBXBuildFile; fileRef = A810010E2E92E09600935976 /* KeepAwakeModule.mm */; };
+		A81001162E92FFC900935976 /* HardwareInfoModule.mm in Sources */ = {isa = PBXBuildFile; fileRef = A81001152E92FFC900935976 /* HardwareInfoModule.mm */; };
+		A86CF0D42EA57BE100BFFCEE /* LlamaContextWrapper.mm in Sources */ = {isa = PBXBuildFile; fileRef = A86CF0D32EA57BE100BFFCEE /* LlamaContextWrapper.mm */; settings = {COMPILER_FLAGS = "-I\"$(SRCROOT)/../node_modules/llama.rn/cpp\" -I\"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp\" -I\"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/include\" -I\"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/include\" -I\"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src\" -I\"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/common\" -I\"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/src\" -I\"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-cpu\" -I\"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/tools/mtmd\" -I\"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/vendor\" -I\"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/vendor/hash\" -I\"$(SRCROOT)/../node_modules/llama.rn/vendor/codec.cpp/include\" -I\"$(SRCROOT)/../node_modules/llama.rn/vendor/codec.cpp/common\" -I\"$(SRCROOT)/../node_modules/llama.rn/vendor/codec.cpp/src\" -I\"$(PODS_ROOT)/Headers/Private/Yoga\" -I\"${PODS_ROOT}/React-graphics\" -I\"${PODS_ROOT}/React-graphics/react/renderer/graphics/platform/ios\" -I\"${PODS_ROOT}/React-Fabric\" -I\"${PODS_ROOT}/React-Fabric/react/renderer/components/view/platform/cxx\" -I\"${PODS_ROOT}/React-FabricImage\" -I\"${PODS_ROOT}/ReactCommon\" -I\"${PODS_ROOT}/ReactCommon/react/nativemodule/core\" -I\"${PODS_ROOT}/React-runtimeexecutor\" -I\"${PODS_ROOT}/React-runtimeexecutor/platform/ios\" -I\"${PODS_ROOT}/React-NativeModulesApple\" -I\"${PODS_ROOT}/React-RCTFabric\" -I\"${PODS_ROOT}/React-utils\" -I\"${PODS_ROOT}/React-featureflags\" -I\"${PODS_ROOT}/React-debug\" -I\"${PODS_ROOT}/React-ImageManager\" -I\"${PODS_ROOT}/React-rendererdebug\" -I\"${PODS_ROOT}/React-renderercss\" -I\"$(PODS_ROOT)/ReactNativeDependencies/Headers\""; }; };
+		A86CF0D62EA9567800BFFCEE /* MustacheRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A86CF0D52EA9567800BFFCEE /* MustacheRenderer.swift */; };
+		A8B4FFD32EA5731700CD3B4C /* LlamaInferenceEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8B4FFCD2EA5731700CD3B4C /* LlamaInferenceEngine.swift */; };
+		A8B4FFD42EA5731700CD3B4C /* AskPalIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8B4FFCC2EA5731700CD3B4C /* AskPalIntent.swift */; };
+		A8B4FFD52EA5731700CD3B4C /* PalDataProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8B4FFD02EA5731700CD3B4C /* PalDataProvider.swift */; };
+		A8B4FFD62EA5731700CD3B4C /* NeuroTorqShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8B4FFD22EA5731700CD3B4C /* NeuroTorqShortcuts.swift */; };
+		A8B4FFD82EA5731700CD3B4C /* OpenPalChatIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8B4FFCF2EA5731700CD3B4C /* OpenPalChatIntent.swift */; };
+		A8B4FFD92EA5731700CD3B4C /* PalEntity.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8B4FFD12EA5731700CD3B4C /* PalEntity.swift */; };
+		A8B4FFDC2EA5736100CD3B4C /* DeepLinkModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8B4FFDB2EA5736100CD3B4C /* DeepLinkModule.swift */; };
+		A8B4FFDD2EA5736100CD3B4C /* DeepLinkModule.m in Sources */ = {isa = PBXBuildFile; fileRef = A8B4FFDA2EA5736100CD3B4C /* DeepLinkModule.m */; };
+		A8C100012EA5736100CD3B4C /* MediaButtonModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8C100042EA5736100CD3B4C /* MediaButtonModule.swift */; };
+		A8C100022EA5736100CD3B4C /* MediaButtonModule.m in Sources */ = {isa = PBXBuildFile; fileRef = A8C100032EA5736100CD3B4C /* MediaButtonModule.m */; };
+		B70FB28C50CE468DAF8D023A /* JetBrainsMono-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = FF9D2CC3DF0F4073AB223CC1 /* JetBrainsMono-Regular.ttf */; };
+		C0270FB5CD74463CA3FF5284 /* Inter-ExtraBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = B033E4AC2D8E41719BF5142F /* Inter-ExtraBold.ttf */; };
+		C12BD91DEBF24C6F8A87DF6E /* JetBrainsMono-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 9FFFE5CF13C04970AB5BF8BF /* JetBrainsMono-Medium.ttf */; };
+		C59DFCFFEF9345419C9E30E2 /* Fraunces-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = E99C8033A91D40AB8D2BD167 /* Fraunces-Medium.ttf */; };
+		D2383657A264CC8550057BF7 /* Pods_NeuroTorq.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4DFBC07983ED2DF7BDC06A78 /* Pods_NeuroTorq.framework */; };
+		D8E18E11449A09A8A897589A /* LlamaMetalGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF2683BD3A5A47E1D34C52E9 /* LlamaMetalGate.swift */; };
+		EB8350408C2C4824B1AEDD41 /* Fraunces-Italic.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 5CA7744EABD04174A8E4568B /* Fraunces-Italic.ttf */; };
+		F445F07A7EF35EE42F33E70E /* Pods_NeuroTorqTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5BE9178918FB554430859394 /* Pods_NeuroTorqTests.framework */; };
+		FF002F1D6D914619BAB71A78 /* Inter-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = C5BB422A56184C889DB9EAFD /* Inter-SemiBold.ttf */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		A826FC2E2E9ECA9B003F1572 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 83CBB9F71A601CBA00E9B192 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 13B07F861A680F5B00A75B9A;
+			remoteInfo = NeuroTorq;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		13B07F961A680F5B00A75B9A /* NeuroTorq.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = NeuroTorq.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		13B07FB51A68108700A75B9A /* Images.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Images.xcassets; path = NeuroTorq/Images.xcassets; sourceTree = "<group>"; };
+		13B07FB61A68108700A75B9A /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = Info.plist; path = NeuroTorq/Info.plist; sourceTree = "<group>"; };
+		13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = PrivacyInfo.xcprivacy; path = NeuroTorq/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		1C8910232AC14C2091248E32 /* Inter-Bold.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Inter-Bold.ttf"; path = "../src/assets/fonts/Inter-Bold.ttf"; sourceTree = "<group>"; };
+		1DD32FCAE4CC46F1E23FD870 /* Pods-NeuroTorq-NeuroTorqTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-NeuroTorq-NeuroTorqTests.debug.xcconfig"; path = "Target Support Files/Pods-NeuroTorq-NeuroTorqTests/Pods-NeuroTorq-NeuroTorqTests.debug.xcconfig"; sourceTree = "<group>"; };
+		31A359F6A91445EA88D5326B /* Inter-Medium.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Inter-Medium.ttf"; path = "../src/assets/fonts/Inter-Medium.ttf"; sourceTree = "<group>"; };
+		4DFBC07983ED2DF7BDC06A78 /* Pods_NeuroTorq.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_NeuroTorq.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		5BE9178918FB554430859394 /* Pods_NeuroTorqTests.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_NeuroTorqTests.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		5CA7744EABD04174A8E4568B /* Fraunces-Italic.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Fraunces-Italic.ttf"; path = "../src/assets/fonts/Fraunces-Italic.ttf"; sourceTree = "<group>"; };
+		5D438B7E51F640E5B4532B88 /* Inter-Regular.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Inter-Regular.ttf"; path = "../src/assets/fonts/Inter-Regular.ttf"; sourceTree = "<group>"; };
+		7545B8526CB62FD9736F06EE /* Pods-NeuroTorq-NeuroTorqTests.profiling.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-NeuroTorq-NeuroTorqTests.profiling.xcconfig"; path = "Target Support Files/Pods-NeuroTorq-NeuroTorqTests/Pods-NeuroTorq-NeuroTorqTests.profiling.xcconfig"; sourceTree = "<group>"; };
+		761780EC2CA45674006654EE /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = NeuroTorq/AppDelegate.swift; sourceTree = "<group>"; };
+		7679C04803B13C51110CF733 /* Pods-NeuroTorq-NeuroTorqTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-NeuroTorq-NeuroTorqTests.release.xcconfig"; path = "Target Support Files/Pods-NeuroTorq-NeuroTorqTests/Pods-NeuroTorq-NeuroTorqTests.release.xcconfig"; sourceTree = "<group>"; };
+		81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = NeuroTorq/LaunchScreen.storyboard; sourceTree = "<group>"; };
+		93A7641D83984354A782059B /* Inter-Thin.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Inter-Thin.ttf"; path = "../src/assets/fonts/Inter-Thin.ttf"; sourceTree = "<group>"; };
+		94722BA2FE16147631D7CA68 /* Pods-NeuroTorq.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-NeuroTorq.release.xcconfig"; path = "Target Support Files/Pods-NeuroTorq/Pods-NeuroTorq.release.xcconfig"; sourceTree = "<group>"; };
+		9FFFE5CF13C04970AB5BF8BF /* JetBrainsMono-Medium.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "JetBrainsMono-Medium.ttf"; path = "../src/assets/fonts/JetBrainsMono-Medium.ttf"; sourceTree = "<group>"; };
+		A810010E2E92E09600935976 /* KeepAwakeModule.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = KeepAwakeModule.mm; path = NeuroTorq/KeepAwakeModule.mm; sourceTree = "<group>"; };
+		A81001122E92E09800935976 /* NeuroTorq-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "NeuroTorq-Bridging-Header.h"; sourceTree = "<group>"; };
+		A81001152E92FFC900935976 /* HardwareInfoModule.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = HardwareInfoModule.mm; path = NeuroTorq/HardwareInfoModule.mm; sourceTree = "<group>"; };
+		A826FC242E9ECA10003F1572 /* Env.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Env.xcconfig; path = Config/Env.xcconfig; sourceTree = "<group>"; };
+		A826FC2A2E9ECA9B003F1572 /* NeuroTorqTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = NeuroTorqTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A86CF0D22EA57BE100BFFCEE /* LlamaContextWrapper.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = LlamaContextWrapper.h; path = NeuroTorq/AppIntents/LlamaContextWrapper.h; sourceTree = "<group>"; };
+		A86CF0D32EA57BE100BFFCEE /* LlamaContextWrapper.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = LlamaContextWrapper.mm; path = NeuroTorq/AppIntents/LlamaContextWrapper.mm; sourceTree = "<group>"; };
+		A86CF0D52EA9567800BFFCEE /* MustacheRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MustacheRenderer.swift; path = NeuroTorq/AppIntents/MustacheRenderer.swift; sourceTree = "<group>"; };
+		A8B4FFCC2EA5731700CD3B4C /* AskPalIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AskPalIntent.swift; path = NeuroTorq/AppIntents/AskPalIntent.swift; sourceTree = "<group>"; };
+		A8B4FFCD2EA5731700CD3B4C /* LlamaInferenceEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LlamaInferenceEngine.swift; path = NeuroTorq/AppIntents/LlamaInferenceEngine.swift; sourceTree = "<group>"; };
+		A8B4FFCF2EA5731700CD3B4C /* OpenPalChatIntent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OpenPalChatIntent.swift; path = NeuroTorq/AppIntents/OpenPalChatIntent.swift; sourceTree = "<group>"; };
+		A8B4FFD02EA5731700CD3B4C /* PalDataProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PalDataProvider.swift; path = NeuroTorq/AppIntents/PalDataProvider.swift; sourceTree = "<group>"; };
+		A8B4FFD12EA5731700CD3B4C /* PalEntity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PalEntity.swift; path = NeuroTorq/AppIntents/PalEntity.swift; sourceTree = "<group>"; };
+		A8B4FFD22EA5731700CD3B4C /* NeuroTorqShortcuts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = NeuroTorqShortcuts.swift; path = NeuroTorq/AppIntents/NeuroTorqShortcuts.swift; sourceTree = "<group>"; };
+		A8B4FFDA2EA5736100CD3B4C /* DeepLinkModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = DeepLinkModule.m; path = NeuroTorq/DeepLinkModule.m; sourceTree = "<group>"; };
+		A8B4FFDB2EA5736100CD3B4C /* DeepLinkModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DeepLinkModule.swift; path = NeuroTorq/DeepLinkModule.swift; sourceTree = "<group>"; };
+		A8C100032EA5736100CD3B4C /* MediaButtonModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = MediaButtonModule.m; path = NeuroTorq/MediaButtonModule.m; sourceTree = "<group>"; };
+		A8C100042EA5736100CD3B4C /* MediaButtonModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MediaButtonModule.swift; path = NeuroTorq/MediaButtonModule.swift; sourceTree = "<group>"; };
+		A8D9D0A86B69377BF32D2540 /* Pods-NeuroTorq.profiling.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-NeuroTorq.profiling.xcconfig"; path = "Target Support Files/Pods-NeuroTorq/Pods-NeuroTorq.profiling.xcconfig"; sourceTree = "<group>"; };
+		AE37F4EB27084262BAE95F85 /* Inter-Light.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Inter-Light.ttf"; path = "../src/assets/fonts/Inter-Light.ttf"; sourceTree = "<group>"; };
+		B033E4AC2D8E41719BF5142F /* Inter-ExtraBold.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Inter-ExtraBold.ttf"; path = "../src/assets/fonts/Inter-ExtraBold.ttf"; sourceTree = "<group>"; };
+		B6CA3E88E37942C2F4847E70 /* LlamaMetalGateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LlamaMetalGateTests.swift; path = NeuroTorqTests/LlamaMetalGateTests.swift; sourceTree = "<group>"; };
+		BF2683BD3A5A47E1D34C52E9 /* LlamaMetalGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LlamaMetalGate.swift; path = NeuroTorq/LlamaMetalGate.swift; sourceTree = "<group>"; };
+		C5BB422A56184C889DB9EAFD /* Inter-SemiBold.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Inter-SemiBold.ttf"; path = "../src/assets/fonts/Inter-SemiBold.ttf"; sourceTree = "<group>"; };
+		CBF6C548BB3F2A8C092AF65F /* Pods-NeuroTorqTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-NeuroTorqTests.release.xcconfig"; path = "Target Support Files/Pods-NeuroTorqTests/Pods-NeuroTorqTests.release.xcconfig"; sourceTree = "<group>"; };
+		DA6A370051DF3CD40E35EB5C /* Pods-NeuroTorqTests.profiling.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-NeuroTorqTests.profiling.xcconfig"; path = "Target Support Files/Pods-NeuroTorqTests/Pods-NeuroTorqTests.profiling.xcconfig"; sourceTree = "<group>"; };
+		E99C8033A91D40AB8D2BD167 /* Fraunces-Medium.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Fraunces-Medium.ttf"; path = "../src/assets/fonts/Fraunces-Medium.ttf"; sourceTree = "<group>"; };
+		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
+		EE113D56B0AD433688D66860 /* Fraunces-MediumItalic.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Fraunces-MediumItalic.ttf"; path = "../src/assets/fonts/Fraunces-MediumItalic.ttf"; sourceTree = "<group>"; };
+		EF0088E7A2A54A98B6421742 /* Fraunces-Regular.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Fraunces-Regular.ttf"; path = "../src/assets/fonts/Fraunces-Regular.ttf"; sourceTree = "<group>"; };
+		F97DC2F923F71476344DBEAF /* Pods-NeuroTorq.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-NeuroTorq.debug.xcconfig"; path = "Target Support Files/Pods-NeuroTorq/Pods-NeuroTorq.debug.xcconfig"; sourceTree = "<group>"; };
+		FA34A597862D59C10301EDCC /* Pods-NeuroTorqTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-NeuroTorqTests.debug.xcconfig"; path = "Target Support Files/Pods-NeuroTorqTests/Pods-NeuroTorqTests.debug.xcconfig"; sourceTree = "<group>"; };
+		FF9D2CC3DF0F4073AB223CC1 /* JetBrainsMono-Regular.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "JetBrainsMono-Regular.ttf"; path = "../src/assets/fonts/JetBrainsMono-Regular.ttf"; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		13B07F8C1A680F5B00A75B9A /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D2383657A264CC8550057BF7 /* Pods_NeuroTorq.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A826FC272E9ECA9B003F1572 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				F445F07A7EF35EE42F33E70E /* Pods_NeuroTorqTests.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		0B031EB65DC64CE8A3C0FB59 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				1C8910232AC14C2091248E32 /* Inter-Bold.ttf */,
+				B033E4AC2D8E41719BF5142F /* Inter-ExtraBold.ttf */,
+				AE37F4EB27084262BAE95F85 /* Inter-Light.ttf */,
+				31A359F6A91445EA88D5326B /* Inter-Medium.ttf */,
+				5D438B7E51F640E5B4532B88 /* Inter-Regular.ttf */,
+				C5BB422A56184C889DB9EAFD /* Inter-SemiBold.ttf */,
+				93A7641D83984354A782059B /* Inter-Thin.ttf */,
+				E99C8033A91D40AB8D2BD167 /* Fraunces-Medium.ttf */,
+				FF9D2CC3DF0F4073AB223CC1 /* JetBrainsMono-Regular.ttf */,
+				EF0088E7A2A54A98B6421742 /* Fraunces-Regular.ttf */,
+				EE113D56B0AD433688D66860 /* Fraunces-MediumItalic.ttf */,
+				5CA7744EABD04174A8E4568B /* Fraunces-Italic.ttf */,
+				9FFFE5CF13C04970AB5BF8BF /* JetBrainsMono-Medium.ttf */,
+			);
+			name = Resources;
+			sourceTree = "<group>";
+		};
+		13B07FAE1A68108700A75B9A /* NeuroTorq */ = {
+			isa = PBXGroup;
+			children = (
+				A86CF0D52EA9567800BFFCEE /* MustacheRenderer.swift */,
+				A86CF0D22EA57BE100BFFCEE /* LlamaContextWrapper.h */,
+				A86CF0D32EA57BE100BFFCEE /* LlamaContextWrapper.mm */,
+				A8B4FFDA2EA5736100CD3B4C /* DeepLinkModule.m */,
+				A8B4FFDB2EA5736100CD3B4C /* DeepLinkModule.swift */,
+				A8C100032EA5736100CD3B4C /* MediaButtonModule.m */,
+				A8C100042EA5736100CD3B4C /* MediaButtonModule.swift */,
+				A8B4FFCC2EA5731700CD3B4C /* AskPalIntent.swift */,
+				A8B4FFCD2EA5731700CD3B4C /* LlamaInferenceEngine.swift */,
+				A8B4FFCF2EA5731700CD3B4C /* OpenPalChatIntent.swift */,
+				A8B4FFD02EA5731700CD3B4C /* PalDataProvider.swift */,
+				A8B4FFD12EA5731700CD3B4C /* PalEntity.swift */,
+				A8B4FFD22EA5731700CD3B4C /* NeuroTorqShortcuts.swift */,
+				A81001152E92FFC900935976 /* HardwareInfoModule.mm */,
+				A810010E2E92E09600935976 /* KeepAwakeModule.mm */,
+				13B07FB51A68108700A75B9A /* Images.xcassets */,
+				761780EC2CA45674006654EE /* AppDelegate.swift */,
+				BF2683BD3A5A47E1D34C52E9 /* LlamaMetalGate.swift */,
+				13B07FB61A68108700A75B9A /* Info.plist */,
+				81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */,
+				13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */,
+				A81001122E92E09800935976 /* NeuroTorq-Bridging-Header.h */,
+			);
+			name = NeuroTorq;
+			sourceTree = "<group>";
+		};
+		2D16E6871FA4F8E400B85C8A /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				ED297162215061F000B7C4FE /* JavaScriptCore.framework */,
+				4DFBC07983ED2DF7BDC06A78 /* Pods_NeuroTorq.framework */,
+				5BE9178918FB554430859394 /* Pods_NeuroTorqTests.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		3F8B6EF06A45472063001E32 /* NeuroTorqTests */ = {
+			isa = PBXGroup;
+			children = (
+				B6CA3E88E37942C2F4847E70 /* LlamaMetalGateTests.swift */,
+			);
+			name = NeuroTorqTests;
+			sourceTree = "<group>";
+		};
+		832341AE1AAA6A7D00B99B32 /* Libraries */ = {
+			isa = PBXGroup;
+			children = (
+			);
+			name = Libraries;
+			sourceTree = "<group>";
+		};
+		83CBB9F61A601CBA00E9B192 = {
+			isa = PBXGroup;
+			children = (
+				A826FC242E9ECA10003F1572 /* Env.xcconfig */,
+				13B07FAE1A68108700A75B9A /* NeuroTorq */,
+				3F8B6EF06A45472063001E32 /* NeuroTorqTests */,
+				832341AE1AAA6A7D00B99B32 /* Libraries */,
+				83CBBA001A601CBA00E9B192 /* Products */,
+				2D16E6871FA4F8E400B85C8A /* Frameworks */,
+				BBD78D7AC51CEA395F1C20DB /* Pods */,
+				0B031EB65DC64CE8A3C0FB59 /* Resources */,
+			);
+			indentWidth = 2;
+			sourceTree = "<group>";
+			tabWidth = 2;
+			usesTabs = 0;
+		};
+		83CBBA001A601CBA00E9B192 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				13B07F961A680F5B00A75B9A /* NeuroTorq.app */,
+				A826FC2A2E9ECA9B003F1572 /* NeuroTorqTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		BBD78D7AC51CEA395F1C20DB /* Pods */ = {
+			isa = PBXGroup;
+			children = (
+				F97DC2F923F71476344DBEAF /* Pods-NeuroTorq.debug.xcconfig */,
+				94722BA2FE16147631D7CA68 /* Pods-NeuroTorq.release.xcconfig */,
+				A8D9D0A86B69377BF32D2540 /* Pods-NeuroTorq.profiling.xcconfig */,
+				1DD32FCAE4CC46F1E23FD870 /* Pods-NeuroTorq-NeuroTorqTests.debug.xcconfig */,
+				7679C04803B13C51110CF733 /* Pods-NeuroTorq-NeuroTorqTests.release.xcconfig */,
+				7545B8526CB62FD9736F06EE /* Pods-NeuroTorq-NeuroTorqTests.profiling.xcconfig */,
+				FA34A597862D59C10301EDCC /* Pods-NeuroTorqTests.debug.xcconfig */,
+				CBF6C548BB3F2A8C092AF65F /* Pods-NeuroTorqTests.release.xcconfig */,
+				DA6A370051DF3CD40E35EB5C /* Pods-NeuroTorqTests.profiling.xcconfig */,
+			);
+			path = Pods;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		13B07F861A680F5B00A75B9A /* NeuroTorq */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 13B07F931A680F5B00A75B9A /* Build configuration list for PBXNativeTarget "NeuroTorq" */;
+			buildPhases = (
+				4AD29747771C45CD72B7462F /* [CP] Check Pods Manifest.lock */,
+				CF11501306DF402EAB570A09 /* [CP-User] Build llama.rn Metal kernels */,
+				5C5A2B7B349FDF0BEF3E7C03 /* [CP-User] Build whisper.rn Metal kernels */,
+				13B07F871A680F5B00A75B9A /* Sources */,
+				13B07F8C1A680F5B00A75B9A /* Frameworks */,
+				13B07F8E1A680F5B00A75B9A /* Resources */,
+				00DD1BFF1BD5951E006B06BC /* Bundle React Native code and images */,
+				C14F808C593148795DEDC587 /* [CP] Embed Pods Frameworks */,
+				B76F19E92D8D12BA8FEC75B9 /* [CP] Copy Pods Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = NeuroTorq;
+			productName = NeuroTorq;
+			productReference = 13B07F961A680F5B00A75B9A /* NeuroTorq.app */;
+			productType = "com.apple.product-type.application";
+		};
+		A826FC292E9ECA9B003F1572 /* NeuroTorqTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A826FC302E9ECA9B003F1572 /* Build configuration list for PBXNativeTarget "NeuroTorqTests" */;
+			buildPhases = (
+				67774D344B12F9AB3F9128F3 /* [CP] Check Pods Manifest.lock */,
+				A826FC262E9ECA9B003F1572 /* Sources */,
+				A826FC272E9ECA9B003F1572 /* Frameworks */,
+				A826FC282E9ECA9B003F1572 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A826FC2F2E9ECA9B003F1572 /* PBXTargetDependency */,
+			);
+			name = NeuroTorqTests;
+			productName = NeuroTorqTests;
+			productReference = A826FC2A2E9ECA9B003F1572 /* NeuroTorqTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		83CBB9F71A601CBA00E9B192 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 2600;
+				TargetAttributes = {
+					13B07F861A680F5B00A75B9A = {
+						LastSwiftMigration = 2600;
+					};
+					A826FC292E9ECA9B003F1572 = {
+						CreatedOnToolsVersion = 26.0.1;
+						TestTargetID = 13B07F861A680F5B00A75B9A;
+					};
+				};
+			};
+			buildConfigurationList = 83CBB9FA1A601CBA00E9B192 /* Build configuration list for PBXProject "NeuroTorq" */;
+			compatibilityVersion = "Xcode 12.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 83CBB9F61A601CBA00E9B192;
+			productRefGroup = 83CBBA001A601CBA00E9B192 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				13B07F861A680F5B00A75B9A /* NeuroTorq */,
+				A826FC292E9ECA9B003F1572 /* NeuroTorqTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		13B07F8E1A680F5B00A75B9A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */,
+				13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */,
+				212EA6EA37D90DE18EF6282E /* PrivacyInfo.xcprivacy in Resources */,
+				64C7CA9A61E64268BEC1A3BE /* Inter-Bold.ttf in Resources */,
+				C0270FB5CD74463CA3FF5284 /* Inter-ExtraBold.ttf in Resources */,
+				9AE3DCE490A24E01AA31653A /* Inter-Light.ttf in Resources */,
+				468C5914EED04BB8A4C21D62 /* Inter-Medium.ttf in Resources */,
+				76C57660BD9A47C38737D8FD /* Inter-Regular.ttf in Resources */,
+				FF002F1D6D914619BAB71A78 /* Inter-SemiBold.ttf in Resources */,
+				98A9C9EC8A4B4D7C9F59C8FE /* Inter-Thin.ttf in Resources */,
+				1A0D5411C2B6438BA6761FA8 /* Fraunces-Medium.ttf in Resources */,
+				07332F05959E4DB0A6228E3F /* JetBrainsMono-Regular.ttf in Resources */,
+				65381C9733F64DF8AAF06FFE /* Fraunces-Regular.ttf in Resources */,
+				9BD11C540B6D45308B7727A2 /* Fraunces-MediumItalic.ttf in Resources */,
+				EB8350408C2C4824B1AEDD41 /* Fraunces-Italic.ttf in Resources */,
+				C12BD91DEBF24C6F8A87DF6E /* JetBrainsMono-Medium.ttf in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A826FC282E9ECA9B003F1572 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				C59DFCFFEF9345419C9E30E2 /* Fraunces-Medium.ttf in Resources */,
+				B70FB28C50CE468DAF8D023A /* JetBrainsMono-Regular.ttf in Resources */,
+				3B10D24523854FB69C0BBFD0 /* Fraunces-Regular.ttf in Resources */,
+				679844FBFADE47DFB98400F3 /* Fraunces-MediumItalic.ttf in Resources */,
+				12AF82A15E3F4E718F83B5CB /* Fraunces-Italic.ttf in Resources */,
+				525EFBDA6DC64C2BBE87063A /* JetBrainsMono-Medium.ttf in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		00DD1BFF1BD5951E006B06BC /* Bundle React Native code and images */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/.xcode.env.local",
+				"$(SRCROOT)/.xcode.env",
+			);
+			name = "Bundle React Native code and images";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -e\n\nif [ \"$CONFIGURATION\" = \"Debug\" ]; then\n  export SKIP_BUNDLING=1\nfi\n\nWITH_ENVIRONMENT=\"$REACT_NATIVE_PATH/scripts/xcode/with-environment.sh\"\nREACT_NATIVE_XCODE=\"$REACT_NATIVE_PATH/scripts/react-native-xcode.sh\"\n\n/bin/sh -c \"\\\"$WITH_ENVIRONMENT\\\" \\\"$REACT_NATIVE_XCODE\\\"\"\n";
+		};
+		4AD29747771C45CD72B7462F /* [CP] Check Pods Manifest.lock */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"${PODS_PODFILE_DIR_PATH}/Podfile.lock",
+				"${PODS_ROOT}/Manifest.lock",
+			);
+			name = "[CP] Check Pods Manifest.lock";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/Pods-NeuroTorq-checkManifestLockResult.txt",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "diff \"${PODS_PODFILE_DIR_PATH}/Podfile.lock\" \"${PODS_ROOT}/Manifest.lock\" > /dev/null\nif [ $? != 0 ] ; then\n    # print error to STDERR\n    echo \"error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\" >&2\n    exit 1\nfi\n# This output is used by Xcode 'outputs' to avoid re-running this script phase.\necho \"SUCCESS\" > \"${SCRIPT_OUTPUT_FILE_0}\"\n";
+			showEnvVarsInLog = 0;
+		};
+		5C5A2B7B349FDF0BEF3E7C03 /* [CP-User] Build whisper.rn Metal kernels */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/../node_modules/whisper.rn/cpp/ggml-metal/kernels/argsort.metal",
+				"$(SRCROOT)/../node_modules/whisper.rn/cpp/ggml-metal/kernels/binbcast.metal",
+				"$(SRCROOT)/../node_modules/whisper.rn/cpp/ggml-metal/kernels/common.h",
+				"$(SRCROOT)/../node_modules/whisper.rn/cpp/ggml-metal/kernels/conv.metal",
+				"$(SRCROOT)/../node_modules/whisper.rn/cpp/ggml-metal/kernels/dequantize.h",
+				"$(SRCROOT)/../node_modules/whisper.rn/cpp/ggml-metal/kernels/fa.metal",
+				"$(SRCROOT)/../node_modules/whisper.rn/cpp/ggml-metal/kernels/gated_delta_net.metal",
+				"$(SRCROOT)/../node_modules/whisper.rn/cpp/ggml-metal/kernels/misc.metal",
+				"$(SRCROOT)/../node_modules/whisper.rn/cpp/ggml-metal/kernels/mul_mm.metal",
+				"$(SRCROOT)/../node_modules/whisper.rn/cpp/ggml-metal/kernels/mul_mv.metal",
+				"$(SRCROOT)/../node_modules/whisper.rn/cpp/ggml-metal/kernels/norm.metal",
+				"$(SRCROOT)/../node_modules/whisper.rn/cpp/ggml-metal/kernels/pool.metal",
+				"$(SRCROOT)/../node_modules/whisper.rn/cpp/ggml-metal/kernels/quantize.h",
+				"$(SRCROOT)/../node_modules/whisper.rn/cpp/ggml-metal/kernels/quantize.metal",
+				"$(SRCROOT)/../node_modules/whisper.rn/cpp/ggml-metal/kernels/reduce.metal",
+				"$(SRCROOT)/../node_modules/whisper.rn/cpp/ggml-metal/kernels/rope.metal",
+				"$(SRCROOT)/../node_modules/whisper.rn/cpp/ggml-metal/kernels/softmax.metal",
+				"$(SRCROOT)/../node_modules/whisper.rn/cpp/ggml-metal/kernels/solve_tri.metal",
+				"$(SRCROOT)/../node_modules/whisper.rn/cpp/ggml-metal/kernels/ssm.metal",
+				"$(SRCROOT)/../node_modules/whisper.rn/cpp/ggml-metal/kernels/tri.metal",
+				"$(SRCROOT)/../node_modules/whisper.rn/cpp/ggml-metal/kernels/unary.metal",
+				"$(SRCROOT)/../node_modules/whisper.rn/cpp/ggml-metal/kernels/upscale.metal",
+				"$(SRCROOT)/../node_modules/whisper.rn/cpp/ggml-metal/kernels/wkv.metal",
+				"$(SRCROOT)/../node_modules/whisper.rn/cpp/ggml-metal/ggml-metal-impl.h",
+				"$(SRCROOT)/../node_modules/whisper.rn/cpp/ggml-common.h",
+				"$(SRCROOT)/../scripts/build-ios-metallib.sh",
+			);
+			name = "[CP-User] Build whisper.rn Metal kernels";
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/rnwhisper.metallib",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${SRCROOT}/../scripts/build-ios-metallib.sh\" --whisper \"${SRCROOT}/../node_modules/whisper.rn/cpp\" fa mul_mv mul_mm quantize softmax norm unary binbcast reduce tri ssm wkv gated_delta_net solve_tri rope conv upscale argsort pool misc";
+		};
+		67774D344B12F9AB3F9128F3 /* [CP] Check Pods Manifest.lock */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"${PODS_PODFILE_DIR_PATH}/Podfile.lock",
+				"${PODS_ROOT}/Manifest.lock",
+			);
+			name = "[CP] Check Pods Manifest.lock";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/Pods-NeuroTorqTests-checkManifestLockResult.txt",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "diff \"${PODS_PODFILE_DIR_PATH}/Podfile.lock\" \"${PODS_ROOT}/Manifest.lock\" > /dev/null\nif [ $? != 0 ] ; then\n    # print error to STDERR\n    echo \"error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\" >&2\n    exit 1\nfi\n# This output is used by Xcode 'outputs' to avoid re-running this script phase.\necho \"SUCCESS\" > \"${SCRIPT_OUTPUT_FILE_0}\"\n";
+			showEnvVarsInLog = 0;
+		};
+		B76F19E92D8D12BA8FEC75B9 /* [CP] Copy Pods Resources */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+				"${PODS_ROOT}/Target Support Files/Pods-NeuroTorq/Pods-NeuroTorq-resources-${CONFIGURATION}-input-files.xcfilelist",
+			);
+			name = "[CP] Copy Pods Resources";
+			outputFileListPaths = (
+				"${PODS_ROOT}/Target Support Files/Pods-NeuroTorq/Pods-NeuroTorq-resources-${CONFIGURATION}-output-files.xcfilelist",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-NeuroTorq/Pods-NeuroTorq-resources.sh\"\n";
+			showEnvVarsInLog = 0;
+		};
+		C14F808C593148795DEDC587 /* [CP] Embed Pods Frameworks */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+				"${PODS_ROOT}/Target Support Files/Pods-NeuroTorq/Pods-NeuroTorq-frameworks-${CONFIGURATION}-input-files.xcfilelist",
+			);
+			name = "[CP] Embed Pods Frameworks";
+			outputFileListPaths = (
+				"${PODS_ROOT}/Target Support Files/Pods-NeuroTorq/Pods-NeuroTorq-frameworks-${CONFIGURATION}-output-files.xcfilelist",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-NeuroTorq/Pods-NeuroTorq-frameworks.sh\"\n";
+			showEnvVarsInLog = 0;
+		};
+		CF11501306DF402EAB570A09 /* [CP-User] Build llama.rn Metal kernels */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-metal/kernels/argsort.metal",
+				"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-metal/kernels/binbcast.metal",
+				"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-metal/kernels/common.h",
+				"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-metal/kernels/conv.metal",
+				"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-metal/kernels/dequantize.h",
+				"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-metal/kernels/fa_aux.metal",
+				"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-metal/kernels/fa_common.metal",
+				"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-metal/kernels/fa_f16.metal",
+				"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-metal/kernels/fa_f32.metal",
+				"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-metal/kernels/fa_q4_0.metal",
+				"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-metal/kernels/fa_q4_1.metal",
+				"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-metal/kernels/fa_q5_0.metal",
+				"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-metal/kernels/fa_q5_1.metal",
+				"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-metal/kernels/fa_q8_0.metal",
+				"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-metal/kernels/fa_tensor.metal",
+				"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-metal/kernels/fa_vec_common.metal",
+				"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-metal/kernels/fa_vec_f16.metal",
+				"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-metal/kernels/fa_vec_f32.metal",
+				"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-metal/kernels/fa_vec_q4_0.metal",
+				"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-metal/kernels/fa_vec_q4_1.metal",
+				"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-metal/kernels/fa_vec_q5_0.metal",
+				"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-metal/kernels/fa_vec_q5_1.metal",
+				"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-metal/kernels/fa_vec_q8_0.metal",
+				"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-metal/kernels/gated_delta_net.metal",
+				"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-metal/kernels/misc.metal",
+				"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-metal/kernels/mul_mm.metal",
+				"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-metal/kernels/mul_mv.metal",
+				"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-metal/kernels/mul_mv_mma.metal",
+				"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-metal/kernels/norm.metal",
+				"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-metal/kernels/pool.metal",
+				"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-metal/kernels/quantize.h",
+				"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-metal/kernels/quantize.metal",
+				"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-metal/kernels/reduce.metal",
+				"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-metal/kernels/rope.metal",
+				"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-metal/kernels/softmax.metal",
+				"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-metal/kernels/solve_tri.metal",
+				"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-metal/kernels/ssm.metal",
+				"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-metal/kernels/tri.metal",
+				"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-metal/kernels/unary.metal",
+				"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-metal/kernels/upscale.metal",
+				"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-metal/kernels/wkv.metal",
+				"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-metal/ggml-metal-impl.h",
+				"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-common.h",
+				"$(SRCROOT)/../scripts/build-ios-metallib.sh",
+			);
+			name = "[CP-User] Build llama.rn Metal kernels";
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/rnllama.metallib",
+				"$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/ggml-tensor.metallib",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${SRCROOT}/../scripts/build-ios-metallib.sh\" \"${SRCROOT}/../node_modules/llama.rn/vendor/llama.cpp/ggml/src\" fa_aux fa_f16 fa_f32 fa_q4_0 fa_q4_1 fa_q5_0 fa_q5_1 fa_q8_0 fa_tensor fa_vec_f16 fa_vec_f32 fa_vec_q4_0 fa_vec_q4_1 fa_vec_q5_0 fa_vec_q5_1 fa_vec_q8_0 mul_mv mul_mv_mma mul_mm quantize softmax norm unary binbcast reduce tri ssm wkv gated_delta_net solve_tri rope conv upscale argsort pool misc";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		13B07F871A680F5B00A75B9A /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A81001102E92E09600935976 /* KeepAwakeModule.mm in Sources */,
+				A81001162E92FFC900935976 /* HardwareInfoModule.mm in Sources */,
+				A86CF0D62EA9567800BFFCEE /* MustacheRenderer.swift in Sources */,
+				A8B4FFD32EA5731700CD3B4C /* LlamaInferenceEngine.swift in Sources */,
+				A8B4FFD42EA5731700CD3B4C /* AskPalIntent.swift in Sources */,
+				A8B4FFDC2EA5736100CD3B4C /* DeepLinkModule.swift in Sources */,
+				A8B4FFDD2EA5736100CD3B4C /* DeepLinkModule.m in Sources */,
+				A8C100012EA5736100CD3B4C /* MediaButtonModule.swift in Sources */,
+				A8C100022EA5736100CD3B4C /* MediaButtonModule.m in Sources */,
+				A86CF0D42EA57BE100BFFCEE /* LlamaContextWrapper.mm in Sources */,
+				A8B4FFD52EA5731700CD3B4C /* PalDataProvider.swift in Sources */,
+				A8B4FFD62EA5731700CD3B4C /* NeuroTorqShortcuts.swift in Sources */,
+				A8B4FFD82EA5731700CD3B4C /* OpenPalChatIntent.swift in Sources */,
+				A8B4FFD92EA5731700CD3B4C /* PalEntity.swift in Sources */,
+				761780ED2CA45674006654EE /* AppDelegate.swift in Sources */,
+				957BAF347AA43EA61C0B1EC2 /* LlamaMetalGate.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A826FC262E9ECA9B003F1572 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D8E18E11449A09A8A897589A /* LlamaMetalGate.swift in Sources */,
+				3EDC514D4078B7A89BED1E2B /* LlamaMetalGateTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A826FC2F2E9ECA9B003F1572 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 13B07F861A680F5B00A75B9A /* NeuroTorq */;
+			targetProxy = A826FC2E2E9ECA9B003F1572 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		13B07F941A680F5B00A75B9A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = F97DC2F923F71476344DBEAF /* Pods-NeuroTorq.debug.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = NeuroTorq/NeuroTorq.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 163;
+				DEVELOPMENT_TEAM = 535MB94MSY;
+				ENABLE_BITCODE = NO;
+				INFOPLIST_FILE = NeuroTorq/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.25.1;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+					"-lc++",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.ankit.neurotorq;
+				PRODUCT_NAME = NeuroTorq;
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_OBJC_BRIDGING_HEADER = "NeuroTorq-Bridging-Header.h";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VERSIONING_SYSTEM = "apple-generic";
+			};
+			name = Debug;
+		};
+		13B07F951A680F5B00A75B9A /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 94722BA2FE16147631D7CA68 /* Pods-NeuroTorq.release.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = NeuroTorq/NeuroTorq.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 163;
+				DEVELOPMENT_TEAM = 535MB94MSY;
+				INFOPLIST_FILE = NeuroTorq/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.25.1;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+					"-lc++",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.ankit.neurotorq;
+				PRODUCT_NAME = NeuroTorq;
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_OBJC_BRIDGING_HEADER = "NeuroTorq-Bridging-Header.h";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VERSIONING_SYSTEM = "apple-generic";
+			};
+			name = Release;
+		};
+		83CBBA201A601CBA00E9B192 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A826FC242E9ECA10003F1572 /* Env.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED = YES;
+				CLANG_CXX_LANGUAGE_STANDARD = "c++20";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "Apple Development";
+				COPY_PHASE_STRIP = NO;
+				DEVELOPMENT_TEAM = MYXGXY23Y6;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+				GCC_C_LANGUAGE_STANDARD = gnu99;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_SYMBOLS_PRIVATE_EXTERN = NO;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"${PODS_CONFIGURATION_BUILD_DIR}/ReactCommon/ReactCommon.framework/Headers",
+					"${PODS_CONFIGURATION_BUILD_DIR}/ReactCommon/ReactCommon.framework/Headers/react/nativemodule/core",
+					"${PODS_CONFIGURATION_BUILD_DIR}/ReactCommon-Samples/ReactCommon_Samples.framework/Headers",
+					"${PODS_CONFIGURATION_BUILD_DIR}/ReactCommon-Samples/ReactCommon_Samples.framework/Headers/platform/ios",
+					"${PODS_CONFIGURATION_BUILD_DIR}/React-Fabric/React_Fabric.framework/Headers/react/renderer/components/view/platform/cxx",
+					"${PODS_CONFIGURATION_BUILD_DIR}/React-NativeModulesApple/React_NativeModulesApple.framework/Headers",
+					"${PODS_CONFIGURATION_BUILD_DIR}/React-graphics/React_graphics.framework/Headers",
+					"${PODS_CONFIGURATION_BUILD_DIR}/React-graphics/React_graphics.framework/Headers/react/renderer/graphics/platform/ios",
+					"${PODS_CONFIGURATION_BUILD_DIR}/React-runtimeexecutor/React_runtimeexecutor.framework/Headers",
+					"${PODS_CONFIGURATION_BUILD_DIR}/React-runtimeexecutor/React_runtimeexecutor.framework/Headers/platform/ios",
+					"${PODS_ROOT}/ReactCommon",
+					"${PODS_ROOT}/ReactCommon/react/nativemodule/core",
+					"${PODS_ROOT}/React-runtimeexecutor",
+					"${PODS_ROOT}/React-runtimeexecutor/platform/ios",
+					"${PODS_ROOT}/ReactCommon-Samples",
+					"${PODS_ROOT}/ReactCommon-Samples/platform/ios",
+					"${PODS_ROOT}/React-Fabric/react/renderer/components/view/platform/cxx",
+					"${PODS_ROOT}/React-NativeModulesApple",
+					"${PODS_ROOT}/React-bridging",
+					"${PODS_ROOT}/React-graphics",
+					"${PODS_ROOT}/React-graphics/react/renderer/graphics/platform/ios",
+					"${PODS_ROOT}/React-featureflags",
+					"${PODS_ROOT}/React-renderercss",
+				);
+				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
+				LD_RUNPATH_SEARCH_PATHS = (
+					/usr/lib/swift,
+					"$(inherited)",
+				);
+				LIBRARY_SEARCH_PATHS = (
+					"\"$(SDKROOT)/usr/lib/swift\"",
+					"\"$(TOOLCHAIN_DIR)/usr/lib/swift/$(PLATFORM_NAME)\"",
+					"\"$(inherited)\"",
+				);
+				MTL_ENABLE_DEBUG_INFO = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				OTHER_CFLAGS = (
+					"$(inherited)",
+					"-DRCT_REMOVE_LEGACY_ARCH=1",
+				);
+				OTHER_CPLUSPLUSFLAGS = (
+					"$(OTHER_CFLAGS)",
+					"-DFOLLY_NO_CONFIG",
+					"-DFOLLY_MOBILE=1",
+					"-DFOLLY_USE_LIBCPP=1",
+					"-DFOLLY_CFG_NO_COROUTINES=1",
+					"-DFOLLY_HAVE_CLOCK_GETTIME=1",
+					"-DRCT_REMOVE_LEGACY_ARCH=1",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					" ",
+				);
+				PODFILE_DIR = "$(SRCROOT)";
+				REACT_NATIVE_PATH = "${PODS_ROOT}/../../node_modules/react-native";
+				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) DEBUG";
+				USE_HERMES = true;
+			};
+			name = Debug;
+		};
+		83CBBA211A601CBA00E9B192 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A826FC242E9ECA10003F1572 /* Env.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED = YES;
+				CLANG_CXX_LANGUAGE_STANDARD = "c++20";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "Apple Distribution";
+				COPY_PHASE_STRIP = YES;
+				DEVELOPMENT_TEAM = MYXGXY23Y6;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+				GCC_C_LANGUAGE_STANDARD = gnu99;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"${PODS_CONFIGURATION_BUILD_DIR}/ReactCommon/ReactCommon.framework/Headers",
+					"${PODS_CONFIGURATION_BUILD_DIR}/ReactCommon/ReactCommon.framework/Headers/react/nativemodule/core",
+					"${PODS_CONFIGURATION_BUILD_DIR}/ReactCommon-Samples/ReactCommon_Samples.framework/Headers",
+					"${PODS_CONFIGURATION_BUILD_DIR}/ReactCommon-Samples/ReactCommon_Samples.framework/Headers/platform/ios",
+					"${PODS_CONFIGURATION_BUILD_DIR}/React-Fabric/React_Fabric.framework/Headers/react/renderer/components/view/platform/cxx",
+					"${PODS_CONFIGURATION_BUILD_DIR}/React-NativeModulesApple/React_NativeModulesApple.framework/Headers",
+					"${PODS_CONFIGURATION_BUILD_DIR}/React-graphics/React_graphics.framework/Headers",
+					"${PODS_CONFIGURATION_BUILD_DIR}/React-graphics/React_graphics.framework/Headers/react/renderer/graphics/platform/ios",
+					"${PODS_CONFIGURATION_BUILD_DIR}/React-runtimeexecutor/React_runtimeexecutor.framework/Headers",
+					"${PODS_CONFIGURATION_BUILD_DIR}/React-runtimeexecutor/React_runtimeexecutor.framework/Headers/platform/ios",
+					"${PODS_ROOT}/ReactCommon",
+					"${PODS_ROOT}/ReactCommon/react/nativemodule/core",
+					"${PODS_ROOT}/React-runtimeexecutor",
+					"${PODS_ROOT}/React-runtimeexecutor/platform/ios",
+					"${PODS_ROOT}/ReactCommon-Samples",
+					"${PODS_ROOT}/ReactCommon-Samples/platform/ios",
+					"${PODS_ROOT}/React-Fabric/react/renderer/components/view/platform/cxx",
+					"${PODS_ROOT}/React-NativeModulesApple",
+					"${PODS_ROOT}/React-bridging",
+					"${PODS_ROOT}/React-graphics",
+					"${PODS_ROOT}/React-graphics/react/renderer/graphics/platform/ios",
+					"${PODS_ROOT}/React-featureflags",
+					"${PODS_ROOT}/React-renderercss",
+				);
+				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
+				LD_RUNPATH_SEARCH_PATHS = (
+					/usr/lib/swift,
+					"$(inherited)",
+				);
+				LIBRARY_SEARCH_PATHS = (
+					"\"$(SDKROOT)/usr/lib/swift\"",
+					"\"$(TOOLCHAIN_DIR)/usr/lib/swift/$(PLATFORM_NAME)\"",
+					"\"$(inherited)\"",
+				);
+				MTL_ENABLE_DEBUG_INFO = NO;
+				OTHER_CFLAGS = (
+					"$(inherited)",
+					"-DRCT_REMOVE_LEGACY_ARCH=1",
+				);
+				OTHER_CPLUSPLUSFLAGS = (
+					"$(OTHER_CFLAGS)",
+					"-DFOLLY_NO_CONFIG",
+					"-DFOLLY_MOBILE=1",
+					"-DFOLLY_USE_LIBCPP=1",
+					"-DFOLLY_CFG_NO_COROUTINES=1",
+					"-DFOLLY_HAVE_CLOCK_GETTIME=1",
+					"-DRCT_REMOVE_LEGACY_ARCH=1",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					" ",
+				);
+				PODFILE_DIR = "$(SRCROOT)";
+				REACT_NATIVE_PATH = "${PODS_ROOT}/../../node_modules/react-native";
+				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				USE_HERMES = true;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		A826FC312E9ECA9B003F1572 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = FA34A597862D59C10301EDCC /* Pods-NeuroTorqTests.debug.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 163;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.6;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MARKETING_VERSION = 1.25.1;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ankit.NeuroTorqTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/NeuroTorq.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/NeuroTorq";
+			};
+			name = Debug;
+		};
+		A826FC322E9ECA9B003F1572 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = CBF6C548BB3F2A8C092AF65F /* Pods-NeuroTorqTests.release.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 163;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.6;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MARKETING_VERSION = 1.25.1;
+				MTL_FAST_MATH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ankit.NeuroTorqTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/NeuroTorq.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/NeuroTorq";
+			};
+			name = Release;
+		};
+		A826FC352E9ECB47003F1572 /* Profiling */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A826FC242E9ECA10003F1572 /* Env.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED = YES;
+				CLANG_CXX_LANGUAGE_STANDARD = "c++20";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_IDENTITY = "Apple Distribution";
+				"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "Apple Distribution";
+				COPY_PHASE_STRIP = YES;
+				DEVELOPMENT_TEAM = MYXGXY23Y6;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				"EXCLUDED_ARCHS[sdk=iphonesimulator*]" = x86_64;
+				GCC_C_LANGUAGE_STANDARD = gnu99;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				HEADER_SEARCH_PATHS = (
+					"$(inherited)",
+					"${PODS_CONFIGURATION_BUILD_DIR}/ReactCommon/ReactCommon.framework/Headers",
+					"${PODS_CONFIGURATION_BUILD_DIR}/ReactCommon/ReactCommon.framework/Headers/react/nativemodule/core",
+					"${PODS_CONFIGURATION_BUILD_DIR}/ReactCommon-Samples/ReactCommon_Samples.framework/Headers",
+					"${PODS_CONFIGURATION_BUILD_DIR}/ReactCommon-Samples/ReactCommon_Samples.framework/Headers/platform/ios",
+					"${PODS_CONFIGURATION_BUILD_DIR}/React-Fabric/React_Fabric.framework/Headers/react/renderer/components/view/platform/cxx",
+					"${PODS_CONFIGURATION_BUILD_DIR}/React-NativeModulesApple/React_NativeModulesApple.framework/Headers",
+					"${PODS_CONFIGURATION_BUILD_DIR}/React-graphics/React_graphics.framework/Headers",
+					"${PODS_CONFIGURATION_BUILD_DIR}/React-graphics/React_graphics.framework/Headers/react/renderer/graphics/platform/ios",
+					"${PODS_CONFIGURATION_BUILD_DIR}/React-runtimeexecutor/React_runtimeexecutor.framework/Headers",
+					"${PODS_CONFIGURATION_BUILD_DIR}/React-runtimeexecutor/React_runtimeexecutor.framework/Headers/platform/ios",
+					"${PODS_ROOT}/ReactCommon",
+					"${PODS_ROOT}/ReactCommon/react/nativemodule/core",
+					"${PODS_ROOT}/React-runtimeexecutor",
+					"${PODS_ROOT}/React-runtimeexecutor/platform/ios",
+					"${PODS_ROOT}/ReactCommon-Samples",
+					"${PODS_ROOT}/ReactCommon-Samples/platform/ios",
+					"${PODS_ROOT}/React-Fabric/react/renderer/components/view/platform/cxx",
+					"${PODS_ROOT}/React-NativeModulesApple",
+					"${PODS_ROOT}/React-bridging",
+					"${PODS_ROOT}/React-graphics",
+					"${PODS_ROOT}/React-graphics/react/renderer/graphics/platform/ios",
+					"${PODS_ROOT}/React-featureflags",
+					"${PODS_ROOT}/React-renderercss",
+				);
+				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
+				LD_RUNPATH_SEARCH_PATHS = (
+					/usr/lib/swift,
+					"$(inherited)",
+				);
+				LIBRARY_SEARCH_PATHS = (
+					"\"$(SDKROOT)/usr/lib/swift\"",
+					"\"$(TOOLCHAIN_DIR)/usr/lib/swift/$(PLATFORM_NAME)\"",
+					"\"$(inherited)\"",
+				);
+				MTL_ENABLE_DEBUG_INFO = NO;
+				OTHER_CFLAGS = (
+					"$(inherited)",
+					"-DRCT_REMOVE_LEGACY_ARCH=1",
+				);
+				OTHER_CPLUSPLUSFLAGS = (
+					"$(OTHER_CFLAGS)",
+					"-DFOLLY_NO_CONFIG",
+					"-DFOLLY_MOBILE=1",
+					"-DFOLLY_USE_LIBCPP=1",
+					"-DFOLLY_CFG_NO_COROUTINES=1",
+					"-DFOLLY_HAVE_CLOCK_GETTIME=1",
+					"-DRCT_REMOVE_LEGACY_ARCH=1",
+				);
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					" ",
+				);
+				PODFILE_DIR = "$(SRCROOT)";
+				REACT_NATIVE_PATH = "${PODS_ROOT}/../../node_modules/react-native";
+				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				USE_HERMES = true;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Profiling;
+		};
+		A826FC362E9ECB47003F1572 /* Profiling */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = A8D9D0A86B69377BF32D2540 /* Pods-NeuroTorq.profiling.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = NeuroTorq/NeuroTorq.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 163;
+				DEVELOPMENT_TEAM = 535MB94MSY;
+				INFOPLIST_FILE = NeuroTorq/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.1;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.25.1;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-ObjC",
+					"-lc++",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.ankit.neurotorq;
+				PRODUCT_NAME = NeuroTorq;
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SWIFT_OBJC_BRIDGING_HEADER = "NeuroTorq-Bridging-Header.h";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VERSIONING_SYSTEM = "apple-generic";
+			};
+			name = Profiling;
+		};
+		A826FC372E9ECB47003F1572 /* Profiling */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = DA6A370051DF3CD40E35EB5C /* Pods-NeuroTorqTests.profiling.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 163;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.6;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MARKETING_VERSION = 1.25.1;
+				MTL_FAST_MATH = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ankit.NeuroTorqTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/NeuroTorq.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/NeuroTorq";
+			};
+			name = Profiling;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		13B07F931A680F5B00A75B9A /* Build configuration list for PBXNativeTarget "NeuroTorq" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				13B07F941A680F5B00A75B9A /* Debug */,
+				13B07F951A680F5B00A75B9A /* Release */,
+				A826FC362E9ECB47003F1572 /* Profiling */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		83CBB9FA1A601CBA00E9B192 /* Build configuration list for PBXProject "NeuroTorq" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				83CBBA201A601CBA00E9B192 /* Debug */,
+				83CBBA211A601CBA00E9B192 /* Release */,
+				A826FC352E9ECB47003F1572 /* Profiling */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A826FC302E9ECA9B003F1572 /* Build configuration list for PBXNativeTarget "NeuroTorqTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A826FC312E9ECA9B003F1572 /* Debug */,
+				A826FC322E9ECA9B003F1572 /* Release */,
+				A826FC372E9ECB47003F1572 /* Profiling */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 83CBB9F71A601CBA00E9B192 /* Project object */;
+}

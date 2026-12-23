@@ -1,0 +1,941 @@
+import {
+  makeAutoObservable,
+  runInAction,
+} from 'mobx';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {AppState, type AppStateStatus} from 'react-native';
+
+import {modelStore} from '../store/ModelStore';
+import {voiceModeStore} from '../store/VoiceModeStore';
+import {BleManagerTransport} from '../bluetooth/BleManagerTransport';
+import {
+  prefersWriteWithoutResponse,
+  selectObdUartEndpoints,
+} from '../bluetooth/gattDiscovery';
+import type {
+  BleAdapterState,
+  BluetoothTransport,
+  DiscoveredDevice,
+  GattProfile,
+  UartEndpoints,
+} from '../bluetooth/types';
+import {setKeepScreenAwake} from '../native/keepAwake';
+import {Elm327Client} from '../obd/elm327Client';
+import {
+  createCb350MockResponder,
+  MockBluetoothTransport,
+  type MockResponder,
+} from '../obd/mockTransport';
+import {
+  chunkPids,
+  formatMultiPidHex,
+  formatPidHex,
+  getPidMeta,
+  hasKnownByteCount,
+} from '../obd/pids';
+import type {
+  DecodedPidValue,
+  ElmInitReport,
+  PidMetricSnapshot,
+} from '../obd/types';
+import type {RideCsvRow, RideSummary} from './csvFormat';
+import {
+  classifyRidingState,
+  DEFAULT_FUEL_TANK,
+  estimateConservativeRangeKm,
+  estimateFuelRateWithMode,
+  type FuelModelMode,
+  type FuelTankState,
+  integrateDistanceKm,
+  integrateFuelUsedL,
+} from './fuelEstimator';
+import {
+  appendRideRows,
+  createRideFile,
+  deleteRide,
+  loadAppState,
+  loadRidesIndex,
+  saveAppState,
+  type SavedAdapterInfo,
+  shareRideCsv,
+  upsertRideSummary,
+} from './rideStorage';
+import {
+  deleteRideFromDb,
+  insertRideBucketInDb,
+  upsertRideInDb,
+} from './rideDatabase';
+import {
+  type LiveContextSnapshot,
+  TelemetryRingBuffer,
+} from './rollingAggregator';
+import {
+  computeRollingHz,
+  createInitialMetrics,
+  sortSupportedPids,
+  updateMetricSample,
+} from './telemetryProfiler';
+import {
+  createDefaultPidModes,
+  DEFAULT_INTER_CMD_DELAY_MS,
+  filterSupported,
+  ONCE_ON_CONNECT_PIDS,
+  parseMonitorStatusHex,
+  pickNextSlowPid,
+  type HealthCheckSnapshot,
+  type PidPollMode,
+} from './tieredPoller';
+
+const FUEL_MODEL_STORAGE_KEY = 'neurotorq.fuelModelMode';
+const CSV_FLUSH_THRESHOLD = 15; // ~3 s @ 5 Hz
+const CSV_FLUSH_INTERVAL_MS = 3000;
+const DB_BUCKET_INTERVAL_MS = 60_000; // 1-min rollup into WatermelonDB
+const UI_THROTTLE_MS = 200; // Max 5 Hz only when Ride tab is active
+
+/**
+ * Headless singleton owning BLE polling, fuel integration, ring-buffer
+ * aggregation, batched CSV writes, and WatermelonDB ride rollups.
+ * Decoupled from React root state so chat streaming & background BLE run cleanly.
+ */
+class TelemetryStore {
+  transport: BluetoothTransport = new BleManagerTransport();
+  isMockMode = false;
+  elmClient: Elm327Client | null = null;
+  readonly ringBuffer = new TelemetryRingBuffer(1500); // 5 min @ 5 Hz
+
+  bleState: BleAdapterState = 'unknown';
+  isScanning = false;
+  devices: DiscoveredDevice[] = [];
+  connectedDeviceId: string | null = null;
+  connectedDeviceName: string | null = null;
+  connectingDeviceId: string | null = null;
+  gattProfile: GattProfile | null = null;
+  selectedEndpoints: UartEndpoints | null = null;
+  writeWithoutResponse = false;
+  initReport: ElmInitReport | null = null;
+  statusMessage = 'Ready to scan';
+  errorMessage: string | null = null;
+
+  supportedPids: number[] = [];
+  pidModes: Record<number, PidPollMode> = {};
+  metrics: Record<number, PidMetricSnapshot> = {};
+  interCmdDelayMs = DEFAULT_INTER_CMD_DELAY_MS;
+  isPolling = false;
+  isRecording = false;
+  keepScreenAwake = false;
+
+  sweepHz = 0;
+  cmdRateHz = 0;
+  avgLatencyMs: number | null = null;
+  minLatencyMs: number | null = null;
+  maxLatencyMs: number | null = null;
+  totalCommands = 0;
+  totalErrors = 0;
+
+  fuelModelMode: FuelModelMode = 'ols';
+  fuelTank: FuelTankState = {...DEFAULT_FUEL_TANK};
+  lastAdapter: SavedAdapterInfo | null = null;
+  healthCheck: HealthCheckSnapshot = {
+    milOn: null,
+    dtcCount: null,
+    milDistanceKm: null,
+    obdStandard: null,
+    checkedAtMs: 0,
+  };
+  rides: RideSummary[] = [];
+  activeRide: RideSummary | null = null;
+
+  // Throttled live view snapshot (updated only when Ride UI is active)
+  rideScreenVisible = false;
+  uiTick = 0;
+
+  private initialized = false;
+  private pollingLoopActive = false;
+  private csvBuffer: RideCsvRow[] = [];
+  private lastFlushMs = 0;
+  private lastUiEmitMs = 0;
+  private lastBucketMs = 0;
+  private lastSpeedKmh: number | null = null;
+  private lastFuelRateLh: number | null = null;
+  private lastSampleAtMs = 0;
+  private activeRideRpmSum = 0;
+  private activeRideRpmCount = 0;
+  private lastSlowPolledAt: Record<number, number> = {};
+  private preMockInterCmdDelayMs: number | null = null;
+  private sweepTimestamps: number[] = [];
+  private cmdTimestamps: number[] = [];
+  private appState: AppStateStatus =
+    (AppState.currentState as AppStateStatus) ?? 'active';
+  private bleStateUnsub: (() => void) | null = null;
+  private appStateSub: {remove(): void} | null = null;
+
+  constructor() {
+    makeAutoObservable<
+      this,
+      | 'transport'
+      | 'elmClient'
+      | 'ringBuffer'
+      | 'pollingLoopActive'
+      | 'csvBuffer'
+      | 'lastFlushMs'
+      | 'lastUiEmitMs'
+      | 'lastBucketMs'
+      | 'lastSpeedKmh'
+      | 'lastFuelRateLh'
+      | 'lastSampleAtMs'
+      | 'activeRideRpmSum'
+      | 'activeRideRpmCount'
+      | 'lastSlowPolledAt'
+      | 'preMockInterCmdDelayMs'
+      | 'sweepTimestamps'
+      | 'cmdTimestamps'
+      | 'bleStateUnsub'
+      | 'appStateSub'
+    >(this, {
+      transport: false,
+      elmClient: false,
+      ringBuffer: false,
+      pollingLoopActive: false,
+      csvBuffer: false,
+      lastFlushMs: false,
+      lastUiEmitMs: false,
+      lastBucketMs: false,
+      lastSpeedKmh: false,
+      lastFuelRateLh: false,
+      lastSampleAtMs: false,
+      activeRideRpmSum: false,
+      activeRideRpmCount: false,
+      lastSlowPolledAt: false,
+      preMockInterCmdDelayMs: false,
+      sweepTimestamps: false,
+      cmdTimestamps: false,
+      bleStateUnsub: false,
+      appStateSub: false,
+    });
+  }
+
+  async init(): Promise<void> {
+    if (this.initialized) {
+      return;
+    }
+    this.initialized = true;
+
+    try {
+      const [appStateData, ridesData, savedFuelMode] = await Promise.all([
+        loadAppState(),
+        loadRidesIndex(),
+        AsyncStorage.getItem(FUEL_MODEL_STORAGE_KEY),
+      ]);
+      runInAction(() => {
+        this.fuelTank = appStateData.fuelTank;
+        this.lastAdapter = appStateData.lastAdapter;
+        this.rides = ridesData;
+        if (savedFuelMode === 'speed-density' || savedFuelMode === 'ols') {
+          this.fuelModelMode = savedFuelMode;
+        }
+      });
+    } catch {
+      // Defaults remain active
+    }
+
+    try {
+      await this.transport.start();
+      const state = await this.transport.checkState();
+      runInAction(() => {
+        this.bleState = state;
+      });
+      this.bleStateUnsub = this.transport.onStateChange(next => {
+        runInAction(() => {
+          this.bleState = next;
+        });
+      });
+    } catch (err) {
+      runInAction(() => {
+        this.errorMessage =
+          err instanceof Error ? err.message : 'BLE start failed';
+      });
+    }
+
+    this.appStateSub = AppState.addEventListener('change', next => {
+      this.appState = next;
+      if (next === 'background') {
+        // Flush pending CSV rows safely when entering background; keep BLE alive!
+        this.flushCsvBuffer().catch(() => {});
+      }
+    });
+  }
+
+  dispose(): void {
+    this.stopPolling();
+    this.bleStateUnsub?.();
+    this.appStateSub?.remove();
+    this.initialized = false;
+  }
+
+  setRideScreenVisible(visible: boolean): void {
+    this.rideScreenVisible = visible;
+    if (visible) {
+      this.uiTick += 1;
+    }
+  }
+
+  setFuelModelMode(mode: FuelModelMode): void {
+    this.fuelModelMode = mode;
+    AsyncStorage.setItem(FUEL_MODEL_STORAGE_KEY, mode).catch(() => {});
+  }
+
+  setKeepAwake(enabled: boolean): void {
+    this.keepScreenAwake = enabled;
+    setKeepScreenAwake(enabled);
+  }
+
+  async refillTank(): Promise<void> {
+    this.fuelTank = {
+      ...this.fuelTank,
+      remainingL: this.fuelTank.capacityL,
+      lastRefillAtMs: Date.now(),
+    };
+    await saveAppState({
+      fuelTank: this.fuelTank,
+      lastAdapter: this.lastAdapter,
+    }).catch(() => {});
+  }
+
+  setPidMode(pid: number, mode: PidPollMode): void {
+    this.pidModes = {...this.pidModes, [pid]: mode};
+  }
+
+  async startScan(): Promise<void> {
+    this.errorMessage = null;
+    this.devices = [];
+    this.isScanning = true;
+    this.statusMessage = 'Scanning for ELM327 adapters...';
+    try {
+      await this.transport.scan(
+        8,
+        device => {
+          runInAction(() => {
+            if (!this.devices.some(d => d.id === device.id)) {
+              this.devices = [...this.devices, device].sort(
+                (a, b) => (b.rssi ?? -100) - (a.rssi ?? -100),
+              );
+            }
+          });
+        },
+        () => {
+          runInAction(() => {
+            this.isScanning = false;
+            this.statusMessage = `Found ${this.devices.length} BLE device(s)`;
+          });
+        },
+      );
+    } catch (err) {
+      runInAction(() => {
+        this.isScanning = false;
+        this.errorMessage = err instanceof Error ? err.message : 'Scan failed';
+      });
+    }
+  }
+
+  async stopScan(): Promise<void> {
+    await this.transport.stopScan().catch(() => {});
+    runInAction(() => {
+      this.isScanning = false;
+    });
+  }
+
+  async connectDevice(
+    device: DiscoveredDevice,
+    savedEndpoints?: UartEndpoints,
+  ): Promise<boolean> {
+    this.errorMessage = null;
+    this.connectingDeviceId = device.id;
+    this.statusMessage = `Connecting to ${device.name ?? device.id}...`;
+    try {
+      await this.stopScan();
+      await this.transport.connect(device.id);
+      const profile = await this.transport.discoverGatt(device.id);
+      const endpoints = savedEndpoints ?? selectObdUartEndpoints(profile);
+      if (!endpoints) {
+        throw new Error('Could not detect UART RX/TX characteristics');
+      }
+      const writeNoResp = prefersWriteWithoutResponse(endpoints.tx);
+      const client = new Elm327Client(this.transport, {
+        deviceId: device.id,
+        endpoints: {...endpoints, writeWithoutResponse: writeNoResp},
+        interCommandDelayMs: this.interCmdDelayMs,
+      });
+      await client.attach();
+      const initReport = await client.initialize();
+      this.elmClient = client;
+      const sorted = sortSupportedPids(initReport.supportedPids);
+      const modes = createDefaultPidModes(sorted);
+      const initialMetrics = createInitialMetrics(sorted);
+
+      const saved: SavedAdapterInfo = {
+        deviceId: device.id,
+        name: device.name,
+        endpoints,
+      };
+
+      runInAction(() => {
+        this.connectedDeviceId = device.id;
+        this.connectedDeviceName = device.name;
+        this.gattProfile = profile;
+        this.selectedEndpoints = endpoints;
+        this.writeWithoutResponse = writeNoResp;
+        this.initReport = initReport;
+        this.supportedPids = sorted;
+        this.pidModes = modes;
+        this.metrics = initialMetrics;
+        if (!this.isMockMode) {
+          this.lastAdapter = saved;
+        }
+        this.statusMessage = this.isMockMode
+          ? 'Mock OBD2 connected (~5 Hz)'
+          : `Connected (${initReport.protocol ?? 'OBD2'})`;
+      });
+
+      if (!this.isMockMode) {
+        await saveAppState({
+          fuelTank: this.fuelTank,
+          lastAdapter: saved,
+        }).catch(() => {});
+      }
+      await this.runHealthCheck(sorted);
+      this.startPolling();
+      return true;
+    } catch (err) {
+      runInAction(() => {
+        this.errorMessage =
+          err instanceof Error ? err.message : 'Connection failed';
+        this.statusMessage = 'Connection failed';
+      });
+      return false;
+    } finally {
+      runInAction(() => {
+        this.connectingDeviceId = null;
+      });
+    }
+  }
+
+  async reconnectLastAdapter(): Promise<boolean> {
+    if (!this.lastAdapter) {
+      return false;
+    }
+    return this.connectDevice(
+      {
+        id: this.lastAdapter.deviceId,
+        name: this.lastAdapter.name,
+        rssi: -100,
+        serviceUUIDs: [],
+      },
+      this.lastAdapter.endpoints,
+    );
+  }
+
+  async startMockSession(responder?: MockResponder): Promise<boolean> {
+    await this.disconnect();
+    this.preMockInterCmdDelayMs = this.interCmdDelayMs;
+    this.transport = new MockBluetoothTransport(
+      responder ?? createCb350MockResponder(),
+    );
+    runInAction(() => {
+      this.isMockMode = true;
+      // Keep mock sweeps around ~5 Hz instead of spinning at 5 ms/command.
+      this.interCmdDelayMs = Math.max(this.interCmdDelayMs, 180);
+    });
+    const ok = await this.connectDevice({
+      id: 'MOCK-ELM327',
+      name: 'Mock CB350RS OBD2',
+      rssi: -52,
+      serviceUUIDs: ['FFF0'],
+    });
+    if (!ok) {
+      this.restoreRealTransport();
+    }
+    return ok;
+  }
+
+  async stopMockSession(): Promise<void> {
+    await this.disconnect();
+    this.restoreRealTransport();
+  }
+
+  private restoreRealTransport(): void {
+    this.transport = new BleManagerTransport();
+    const restoreDelay = this.preMockInterCmdDelayMs;
+    this.preMockInterCmdDelayMs = null;
+    runInAction(() => {
+      this.isMockMode = false;
+      if (restoreDelay !== null) {
+        this.interCmdDelayMs = restoreDelay;
+      }
+    });
+  }
+
+  async disconnect(): Promise<void> {
+    this.stopPolling();
+    if (this.isRecording) {
+      await this.stopRideRecording();
+    }
+    if (this.elmClient) {
+      await this.elmClient.detach().catch(() => {});
+      this.elmClient = null;
+    }
+    if (this.connectedDeviceId) {
+      await this.transport.disconnect(this.connectedDeviceId).catch(() => {});
+    }
+    runInAction(() => {
+      this.connectedDeviceId = null;
+      this.connectedDeviceName = null;
+      this.gattProfile = null;
+      this.selectedEndpoints = null;
+      this.initReport = null;
+      this.sweepHz = 0;
+      this.cmdRateHz = 0;
+      this.statusMessage = 'Disconnected';
+    });
+    if (this.isMockMode) {
+      this.restoreRealTransport();
+    }
+  }
+
+  private async runHealthCheck(supported: number[]): Promise<void> {
+    const pids = filterSupported(ONCE_ON_CONNECT_PIDS, supported);
+    let milOn: boolean | null = null;
+    let dtcCount: number | null = null;
+    let milDistanceKm: number | null = null;
+    let obdStandard: string | null = null;
+
+    if (!this.elmClient) {
+      return;
+    }
+    for (const pid of pids) {
+      try {
+        const res = await this.elmClient.queryPidNumber(pid);
+        if (res.decoded) {
+          if (pid === 0x01) {
+            const parsed = parseMonitorStatusHex(res.decoded.rawHex);
+            if (parsed) {
+              milOn = parsed.milOn;
+              dtcCount = parsed.dtcCount;
+            }
+          } else if (pid === 0x21) {
+            milDistanceKm = res.decoded.numericValue;
+          } else if (pid === 0x1c) {
+            obdStandard = res.decoded.formatted;
+          }
+        }
+      } catch {
+        // Best-effort health check
+      }
+    }
+
+    runInAction(() => {
+      this.healthCheck = {
+        milOn,
+        dtcCount,
+        milDistanceKm,
+        obdStandard,
+        checkedAtMs: Date.now(),
+      };
+    });
+  }
+
+  startPolling(): void {
+    if (this.pollingLoopActive || !this.connectedDeviceId) {
+      return;
+    }
+    this.pollingLoopActive = true;
+    this.isPolling = true;
+    this.lastBucketMs = Date.now();
+    modelStore.disableAutoRelease('ble-polling');
+    voiceModeStore.disableAutoRelease('ble-polling');
+    this.runPollLoop().catch(() => {});
+  }
+
+  stopPolling(): void {
+    this.pollingLoopActive = false;
+    this.isPolling = false;
+    modelStore.enableAutoRelease('ble-polling');
+    voiceModeStore.enableAutoRelease('ble-polling');
+  }
+
+  async startRideRecording(): Promise<void> {
+    if (this.isRecording) {
+      return;
+    }
+    const now = Date.now();
+    const summary = await createRideFile(now);
+    summary.milOn = this.healthCheck.milOn;
+    summary.dtcCount = this.healthCheck.dtcCount;
+    summary.milDistanceKm = this.healthCheck.milDistanceKm;
+    await upsertRideInDb(summary, this.fuelModelMode).catch(() => {});
+    runInAction(() => {
+      this.activeRide = summary;
+      this.isRecording = true;
+      this.rides = [summary, ...this.rides];
+      this.lastBucketMs = now;
+      this.activeRideRpmSum = 0;
+      this.activeRideRpmCount = 0;
+    });
+    if (!this.pollingLoopActive && this.connectedDeviceId) {
+      this.startPolling();
+    }
+  }
+
+  async stopRideRecording(): Promise<void> {
+    if (!this.isRecording || !this.activeRide) {
+      return;
+    }
+    await this.flushCsvBuffer();
+    const finished: RideSummary = {...this.activeRide, endedAtMs: Date.now()};
+    await upsertRideSummary(finished).catch(() => {});
+    await upsertRideInDb(finished, this.fuelModelMode).catch(() => {});
+    await saveAppState({
+      fuelTank: this.fuelTank,
+      lastAdapter: this.lastAdapter,
+    }).catch(() => {});
+    runInAction(() => {
+      this.isRecording = false;
+      this.activeRide = null;
+      this.rides = this.rides.map(r => (r.id === finished.id ? finished : r));
+    });
+  }
+
+  async removeRide(summary: RideSummary): Promise<void> {
+    const next = await deleteRide(summary);
+    await deleteRideFromDb(summary.id).catch(() => {});
+    runInAction(() => {
+      this.rides = next;
+    });
+  }
+
+  async shareRide(summary: RideSummary): Promise<void> {
+    await shareRideCsv(summary);
+  }
+
+  private async runPollLoop(): Promise<void> {
+    while (this.pollingLoopActive && this.connectedDeviceId) {
+      const fastPids = this.supportedPids.filter(
+        p => this.pidModes[p] === 'fast',
+      );
+      const slowPids = this.supportedPids.filter(
+        p => this.pidModes[p] === 'slow',
+      );
+      if (fastPids.length === 0) {
+        await new Promise(r => setTimeout(r, 250));
+        continue;
+      }
+
+      const sweepStart = Date.now();
+      const chunks = chunkPids(fastPids);
+      let sweepErrors = 0;
+      const decodedMap: Record<number, DecodedPidValue> = {};
+
+      for (const chunk of chunks) {
+        if (!this.pollingLoopActive) {
+          break;
+        }
+        const canBatch = chunk.length > 1 && chunk.every(hasKnownByteCount);
+        const t0 = Date.now();
+        try {
+          if (!this.elmClient) {
+            break;
+          }
+          if (canBatch) {
+            const res = await this.elmClient.queryMultiPids(chunk);
+            const dt = Date.now() - t0;
+            this.recordCommandStats(dt, res.rawResult.error ? 1 : 0);
+            if (res.decodedList) {
+              for (const d of res.decodedList) {
+                decodedMap[d.pidNumber] = d;
+                this.metrics[d.pidNumber] = updateMetricSample(
+                  this.metrics[d.pidNumber],
+                  d.pidNumber,
+                  dt,
+                  d,
+                  null,
+                  Date.now(),
+                );
+              }
+            } else {
+              sweepErrors += 1;
+            }
+          } else {
+            for (const pid of chunk) {
+              const res = await this.elmClient.queryPidNumber(pid);
+              const dt = Date.now() - t0;
+              this.recordCommandStats(dt, res.rawResult.error ? 1 : 0);
+              this.metrics[pid] = updateMetricSample(
+                this.metrics[pid],
+                pid,
+                dt,
+                res.decoded,
+                res.rawResult.error,
+                Date.now(),
+              );
+              if (res.decoded) {
+                decodedMap[pid] = res.decoded;
+              } else {
+                sweepErrors += 1;
+              }
+            }
+          }
+        } catch {
+          sweepErrors += 1;
+          this.recordCommandStats(Date.now() - t0, 1);
+        }
+        if (this.interCmdDelayMs > 0) {
+          await new Promise(r => setTimeout(r, this.interCmdDelayMs));
+        }
+      }
+
+      // Interleave at most one overdue slow-tier PID
+      let slowPidPolled = '';
+      const dueSlow = pickNextSlowPid(
+        slowPids,
+        this.lastSlowPolledAt,
+        Date.now(),
+      );
+      if (dueSlow !== null && this.pollingLoopActive && this.elmClient) {
+        const t0 = Date.now();
+        try {
+          const res = await this.elmClient.queryPidNumber(dueSlow);
+          const dt = Date.now() - t0;
+          this.recordCommandStats(dt, res.rawResult.error ? 1 : 0);
+          this.lastSlowPolledAt[dueSlow] = Date.now();
+          slowPidPolled = formatPidHex(dueSlow);
+          this.metrics[dueSlow] = updateMetricSample(
+            this.metrics[dueSlow],
+            dueSlow,
+            dt,
+            res.decoded,
+            res.rawResult.error,
+            Date.now(),
+          );
+          if (res.decoded) {
+            decodedMap[dueSlow] = res.decoded;
+          }
+        } catch {
+          this.lastSlowPolledAt[dueSlow] = Date.now();
+        }
+      }
+
+      const now = Date.now();
+      const sweepMs = now - sweepStart;
+      this.sweepTimestamps.push(now);
+      this.sweepTimestamps = this.sweepTimestamps.filter(t => now - t <= 4000);
+      this.sweepHz = computeRollingHz(this.sweepTimestamps, now);
+      this.cmdRateHz = computeRollingHz(this.cmdTimestamps, now);
+
+      this.ingestSweep(now, sweepMs, fastPids, slowPidPolled, sweepErrors);
+
+      // Throttled UI notification ONLY when Ride screen is visible
+      if (this.rideScreenVisible && now - this.lastUiEmitMs >= UI_THROTTLE_MS) {
+        this.lastUiEmitMs = now;
+        runInAction(() => {
+          this.uiTick += 1;
+        });
+      }
+    }
+  }
+
+  private recordCommandStats(elapsedMs: number, errors: number): void {
+    const now = Date.now();
+    this.totalCommands += 1;
+    this.totalErrors += errors;
+    this.cmdTimestamps.push(now);
+    this.cmdTimestamps = this.cmdTimestamps.filter(t => now - t <= 4000);
+    this.minLatencyMs =
+      this.minLatencyMs === null
+        ? elapsedMs
+        : Math.min(this.minLatencyMs, elapsedMs);
+    this.maxLatencyMs =
+      this.maxLatencyMs === null
+        ? elapsedMs
+        : Math.max(this.maxLatencyMs, elapsedMs);
+    this.avgLatencyMs =
+      this.avgLatencyMs === null
+        ? elapsedMs
+        : Math.round(
+            (this.avgLatencyMs * Math.max(1, this.totalCommands - 1) +
+              elapsedMs) /
+              this.totalCommands,
+          );
+  }
+
+  private ingestSweep(
+    nowMs: number,
+    sweepMs: number,
+    fastPids: number[],
+    slowPidPolled: string,
+    sweepErrors: number,
+  ): void {
+    const num = (pid: number) => this.metrics[pid]?.numericValue ?? null;
+    const rpm = num(0x0c);
+    const speedKmh = num(0x0d);
+    const mapKpa = num(0x0b);
+    const throttlePct = num(0x11);
+    const stftB1Pct = num(0x06);
+    const iatC = num(0x0f);
+    const oilTempC = num(0x5c);
+    const fuelSys = this.metrics[0x03]?.formatted ?? null;
+
+    const ridingState = classifyRidingState(this.lastSpeedKmh, speedKmh);
+    const est = estimateFuelRateWithMode(
+      {rpm, mapKpa, speedKmh, iatC, stftPct: stftB1Pct},
+      this.fuelModelMode,
+    );
+
+    const dtMs = this.lastSampleAtMs > 0 ? nowMs - this.lastSampleAtMs : null;
+    if (dtMs !== null && dtMs > 0) {
+      const usedL = integrateFuelUsedL(
+        this.lastFuelRateLh,
+        est.fuelRateLh,
+        dtMs,
+      );
+      const distKm = integrateDistanceKm(this.lastSpeedKmh, speedKmh, dtMs);
+      if (usedL > 0) {
+        this.fuelTank.remainingL = Math.max(
+          0,
+          this.fuelTank.remainingL - usedL,
+        );
+      }
+      if (this.activeRide) {
+        this.activeRide.rowCount += 1;
+        this.activeRide.errorCount += sweepErrors;
+        this.activeRide.estFuelUsedL += usedL;
+        this.activeRide.distanceEstKm += distKm;
+        if (rpm !== null) {
+          this.activeRideRpmSum += rpm;
+          this.activeRideRpmCount += 1;
+          if (rpm > this.activeRide.maxRpm) {
+            this.activeRide.maxRpm = rpm;
+          }
+        }
+        if (speedKmh !== null && speedKmh > this.activeRide.maxSpeedKmh) {
+          this.activeRide.maxSpeedKmh = speedKmh;
+        }
+        if (
+          oilTempC !== null &&
+          (this.activeRide.maxOilTempC === null ||
+            oilTempC > this.activeRide.maxOilTempC)
+        ) {
+          this.activeRide.maxOilTempC = oilTempC;
+        }
+      }
+    }
+
+    this.lastSampleAtMs = nowMs;
+    this.lastSpeedKmh = speedKmh;
+    this.lastFuelRateLh = est.fuelRateLh;
+
+    // Push into O(1) ring buffer (always warm for LLM context & talents)
+    this.ringBuffer.push({
+      timestampMs: nowMs,
+      rpm,
+      speedKmh,
+      mapKpa,
+      throttlePct,
+      stftB1Pct,
+      iatC,
+      oilTempC,
+      fuelRateLh: est.fuelRateLh,
+      kmpl: est.kmpl,
+      ridingState,
+    });
+
+    if (this.isRecording && this.activeRide) {
+      this.csvBuffer.push({
+        timestampMs: nowMs,
+        dtMs,
+        sweepMs,
+        rpm,
+        speedKmh,
+        mapKpa,
+        throttlePct,
+        stftB1Pct,
+        iatC,
+        oilTempC,
+        fuelSys,
+        estFuelLh: est.fuelRateLh,
+        estKmpl: est.kmpl,
+        slowPidPolled,
+        polledPids: formatMultiPidHex(fastPids),
+        sweepHz: this.sweepHz,
+        cmdRateHz: this.cmdRateHz,
+        interCmdDelayMs: this.interCmdDelayMs,
+        writeNoResp: this.writeWithoutResponse ? 1 : 0,
+        appState: this.appState,
+        screenAwake: this.keepScreenAwake ? 1 : 0,
+        extraPids: getPidMeta(0x0c).shortName ? '' : '',
+        rawErrors: sweepErrors > 0 ? String(sweepErrors) : '',
+      });
+
+      if (
+        this.csvBuffer.length >= CSV_FLUSH_THRESHOLD ||
+        nowMs - this.lastFlushMs >= CSV_FLUSH_INTERVAL_MS
+      ) {
+        this.flushCsvBuffer().catch(() => {});
+      }
+
+      if (nowMs - this.lastBucketMs >= DB_BUCKET_INTERVAL_MS) {
+        const stats = this.ringBuffer.computeWindowStats(60, nowMs);
+        const startMs = this.lastBucketMs;
+        this.lastBucketMs = nowMs;
+        insertRideBucketInDb(this.activeRide.id, startMs, stats).catch(
+          () => {},
+        );
+        upsertRideInDb(this.activeRide, this.fuelModelMode).catch(() => {});
+      }
+    }
+  }
+
+  private async flushCsvBuffer(): Promise<void> {
+    if (!this.activeRide || this.csvBuffer.length === 0) {
+      return;
+    }
+    const batch = this.csvBuffer.splice(0, this.csvBuffer.length);
+    this.lastFlushMs = Date.now();
+    await appendRideRows(this.activeRide.filePath, batch);
+  }
+
+  get liveSnapshot(): LiveContextSnapshot {
+    const ride = this.activeRide;
+    const rideAvgKmpl =
+      ride && ride.estFuelUsedL > 0.005
+        ? Math.round((ride.distanceEstKm / ride.estFuelUsedL) * 10) / 10
+        : null;
+    const rideAvgRpm =
+      ride && this.activeRideRpmCount > 0
+        ? Math.round(this.activeRideRpmSum / this.activeRideRpmCount)
+        : null;
+    const estRangeKm = estimateConservativeRangeKm(
+      this.fuelTank.remainingL,
+      rideAvgKmpl ?? 35, // Honda CB350RS realistic fallback until ride average warms up
+      this.fuelTank.reserveL,
+    );
+    return {
+      connected: Boolean(this.connectedDeviceId),
+      riding: this.isRecording,
+      fuelModel: this.fuelModelMode,
+      latest: this.ringBuffer.getLatest(),
+      remainingFuelL: this.fuelTank.remainingL,
+      tankCapacityL: this.fuelTank.capacityL,
+      estRangeKm,
+      rideDistanceKm: ride?.distanceEstKm ?? 0,
+      rideFuelUsedL: ride?.estFuelUsedL ?? 0,
+      rideDurationSec: ride ? Math.max(0, (Date.now() - ride.startedAtMs) / 1000) : 0,
+      rideAvgKmpl,
+      rideAvgRpm,
+      milOn: this.healthCheck.milOn,
+      dtcCount: this.healthCheck.dtcCount,
+      milDistanceKm: this.healthCheck.milDistanceKm,
+      sweepHz: this.sweepHz,
+    };
+  }
+}
+
+export const telemetryStore = new TelemetryStore();
