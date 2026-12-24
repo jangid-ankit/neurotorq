@@ -13,9 +13,12 @@ import {
 import {launchCamera, launchImageLibrary} from 'react-native-image-picker';
 import ReactNativeHapticFeedback from 'react-native-haptic-feedback';
 
+import {CommonActions, NavigationContext} from '@react-navigation/native';
 import {observer} from 'mobx-react';
 import {IconButton, Text} from 'react-native-paper';
 
+import {hondaBTU} from '../../native/hondaBTU';
+import {ROUTES} from '../../utils/navigationConstants';
 import {hasVideoCapability} from '../../utils/pal-capabilities';
 
 import {
@@ -453,6 +456,19 @@ export const ChatInput = observer(
       !isVideoCapable &&
       !isStopVisible &&
       !isVoiceCaptureActive;
+    const navigation = React.useContext(NavigationContext);
+    React.useEffect(() => {
+      if (!isVoiceModeButtonVisible || !onVoicePress) {
+        return;
+      }
+      return hondaBTU.onLongPress(() => {
+        if (navigation && !navigation.isFocused()) {
+          navigation.dispatch(CommonActions.navigate(ROUTES.CHAT));
+        }
+        onVoicePress(focusInput);
+      });
+    }, [isVoiceModeButtonVisible, navigation, onVoicePress, focusInput]);
+
     const sendButtonOpacity = isSendButtonEnabled ? 1 : 0.4;
 
     const rotateInterpolate = iconRotation.interpolate({

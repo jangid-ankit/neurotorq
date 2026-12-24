@@ -5,6 +5,7 @@ import {launchCamera, launchImageLibrary} from 'react-native-image-picker';
 import {runInAction} from 'mobx';
 
 import {user} from '../../../../jest/fixtures';
+import {hondaBTU} from '../../../native/hondaBTU';
 import {l10n} from '../../../locales';
 import {UserContext} from '../../../utils';
 import {ChatInput} from '../ChatInput';
@@ -1114,6 +1115,23 @@ describe('voice mode button', () => {
 
     fireEvent.changeText(input, '');
     expect(getByTestId('voice-mode-button')).toBeTruthy();
+  });
+
+  it('routes Honda ENT to voice mode and unsubscribes when typing', () => {
+    const unsubscribe = jest.fn();
+    const listen = jest
+      .spyOn(hondaBTU, 'onLongPress')
+      .mockReturnValue(unsubscribe);
+    const {getByPlaceholderText} = renderInput();
+    listen.mock.calls[0][0]();
+    expect(onVoicePress).toHaveBeenCalledTimes(1);
+    expect(onVoicePress).toHaveBeenCalledWith(expect.any(Function));
+    fireEvent.changeText(
+      getByPlaceholderText(l10n.en.components.chatInput.inputPlaceholder),
+      'draft',
+    );
+    expect(unsubscribe).toHaveBeenCalled();
+    listen.mockRestore();
   });
 
   it('opens voice mode on press, with a way to focus this composer', () => {

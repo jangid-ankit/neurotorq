@@ -18,6 +18,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
   ) -> Bool {
     configureGgmlMetal()
+    HondaBTUManager.shared.restoreIfEnabled()
 
     // Initialize React Native
     let delegate = ReactNativeDelegate()

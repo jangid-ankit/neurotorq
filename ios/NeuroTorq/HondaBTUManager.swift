@@ -1,0 +1,401 @@
+import CoreBluetooth
+import Security
+import UIKit
+
+/// App-owned so an iOS Bluetooth restoration launch works before React mounts.
+final class HondaBTUManager: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
+  static let shared = HondaBTUManager()
+  private static let targetName = "HONDA BTU F7EB"
+  private static let vehicle = CBUUID(string: "4D87B1EA-528B-4798-B002-E2E1442A2E86")
+  private static let security = CBUUID(string: "592C1017-9C7B-4A35-ABA6-F268592FB8FC")
+  private static let assignment = CBUUID(string: "F0746E98-61D6-4570-BE7E-7635C65C21CB")
+  private static let data = CBUUID(string: "8536E103-6771-4D4B-9702-287CB5E1340F")
+
+  private enum Channel: String, CaseIterable {
+    case status = "A65B7152"
+    case control = "4FA28B27"
+    case source = "EBB3656F"
+    case assign = "4F5FBE6B"
+    case buttons = "6C060578"
+    case mode = "D2E23443"
+
+    var service: CBUUID {
+      switch self {
+      case .status, .control, .source: return security
+      case .assign: return assignment
+      case .buttons, .mode: return data
+      }
+    }
+
+    var properties: CBCharacteristicProperties {
+      switch self {
+      case .status, .source: return .read
+      case .control: return .write
+      case .buttons: return .notify
+      case .assign, .mode: return [.notify, .writeWithoutResponse]
+      }
+    }
+  }
+
+  private enum Phase {
+    case idle, discovering, status
+    case exchange(SecKey)
+    case validate(Data)
+    case subscribing, assigning, requestingMode, ready
+  }
+
+  private let defaults = UserDefaults.standard
+  private var enabled: Bool { defaults.bool(forKey: "honda.enabled") }
+  private var savedID: UUID? {
+    defaults.string(forKey: "honda.id").flatMap(UUID.init(uuidString:))
+  }
+  private var central: CBCentralManager?
+  private var bike: CBPeripheral?
+  private var phase = Phase.idle
+  private var channels: [Channel: CBCharacteristic] = [:]
+  private var remaining = Set<CBUUID>()
+  private var subscriptions = Set<Channel>()
+  private var writes: [(Channel, Data)] = []
+  private var timeout: DispatchWorkItem?
+  private var release: DispatchWorkItem?
+  private var ent = HondaENT()
+  private var state = "Off"
+  private var packet = "—"
+  private var gesture = "—"
+  weak var bridge: HondaBTUModule?
+
+  var snapshot: [String: Any] {
+    [
+      "enabled": enabled, "state": state, "packet": packet, "gesture": gesture,
+      "threshold": ent.thresholdMS, "device": bike?.name ?? Self.targetName,
+    ]
+  }
+
+  private func update(_ message: String? = nil) {
+    if let message { state = message }
+    bridge?.sendEvent(withName: "hondaState", body: snapshot)
+  }
+
+  func restoreIfEnabled() {
+    let threshold = defaults.integer(forKey: "honda.threshold")
+    if threshold > 0 { ent.thresholdMS = threshold }
+    if enabled { start() }
+  }
+
+  func setThreshold(_ ms: Int) {
+    ent.thresholdMS = min(3000, max(300, ms))
+    defaults.set(ent.thresholdMS, forKey: "honda.threshold")
+    update()
+  }
+
+  func setEnabled(_ value: Bool) {
+    defaults.set(value, forKey: "honda.enabled")
+    if value {
+      start()
+    } else {
+      // A fresh scan on manual re-enable also recovers a changed iOS peripheral ID.
+      defaults.removeObject(forKey: "honda.id")
+      central?.stopScan()
+      if let bike { central?.cancelPeripheralConnection(bike) }
+      bike = nil
+      reset()
+      update("Off")
+    }
+  }
+
+  private func start() {
+    if let central {
+      centralManagerDidUpdateState(central)
+      return
+    }
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(refreshScan),
+      name: UIApplication.didEnterBackgroundNotification, object: nil)
+    NotificationCenter.default.addObserver(
+      self, selector: #selector(refreshScan),
+      name: UIApplication.didBecomeActiveNotification, object: nil)
+    central = CBCentralManager(
+      delegate: self, queue: .main,
+      options: [
+        CBCentralManagerOptionRestoreIdentifierKey: "NeuroTorq.HondaBTU.central"
+      ])
+  }
+
+  @objc private func refreshScan() {
+    guard enabled, bike == nil, let central, central.state == .poweredOn else { return }
+    central.stopScan()
+    // Background scans require the advertised service. Foreground also accepts name-only ads.
+    let foreground = UIApplication.shared.applicationState == .active
+    central.scanForPeripherals(withServices: foreground ? nil : [Self.vehicle])
+    update("Scanning")
+  }
+
+  func centralManager(_ central: CBCentralManager, willRestoreState dict: [String: Any]) {
+    let restored = dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral]
+    bike = restored?.first { $0.identifier == savedID }
+    bike?.delegate = self
+  }
+
+  func centralManagerDidUpdateState(_ central: CBCentralManager) {
+    guard enabled else { return }
+    guard central.state == .poweredOn else {
+      reset()
+      bike = nil
+      update(
+        central.state == .unauthorized ? "Bluetooth permission denied" : "Bluetooth unavailable")
+      return
+    }
+    if bike == nil, let savedID {
+      bike = central.retrievePeripherals(withIdentifiers: [savedID]).first
+    }
+    if let bike { connect(bike) } else { refreshScan() }
+  }
+
+  func centralManager(
+    _ central: CBCentralManager, didDiscover p: CBPeripheral,
+    advertisementData ad: [String: Any], rssi RSSI: NSNumber
+  ) {
+    guard enabled, bike == nil else { return }
+    let name = ad[CBAdvertisementDataLocalNameKey] as? String ?? p.name
+    let services = ad[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID] ?? []
+    guard name?.hasPrefix("HONDA BTU") == true || services.contains(Self.vehicle) else { return }
+    // Never provision an arbitrary nearby rider's BTU.
+    if let savedID {
+      guard p.identifier == savedID else { return }
+    } else if name != Self.targetName {
+      return
+    }
+    connect(p)
+  }
+
+  private func connect(_ p: CBPeripheral) {
+    guard let central else { return }
+    central.stopScan()
+    bike = p
+    defaults.set(p.identifier.uuidString, forKey: "honda.id")
+    p.delegate = self
+    update("Connecting")
+    if p.state == .connected {
+      centralManager(central, didConnect: p)
+    } else if p.state != .connecting {
+      central.connect(p)
+    }
+  }
+
+  func centralManager(_ central: CBCentralManager, didConnect p: CBPeripheral) {
+    guard enabled, p === bike else { return }
+    reset()
+    packet = "—"
+    gesture = "—"
+    phase = .discovering
+    update("Discovering services")
+    remaining = [Self.security, Self.assignment, Self.data]
+    p.discoverServices(Array(remaining))
+    let work = DispatchWorkItem { [weak self] in
+      self?.fail("Setup timed out. Toggle the switch to retry.")
+    }
+    timeout = work
+    DispatchQueue.main.asyncAfter(deadline: .now() + 45, execute: work)
+  }
+
+  func centralManager(_ central: CBCentralManager, didFailToConnect p: CBPeripheral, error: Error?)
+  {
+    guard p === bike else { return }
+    reset()
+    bike = nil
+    refreshScan()
+  }
+
+  func centralManager(
+    _ central: CBCentralManager, didDisconnectPeripheral p: CBPeripheral, error: Error?
+  ) {
+    guard p === bike else { return }
+    reset()
+    bike = nil
+    // A pending CoreBluetooth connection survives long ignition-off periods.
+    if enabled && central.state == .poweredOn { connect(p) }
+  }
+
+  private func reset() {
+    timeout?.cancel()
+    release?.cancel()
+    _ = ent.release()
+    phase = .idle
+    channels.removeAll()
+    remaining.removeAll()
+    subscriptions.removeAll()
+    writes.removeAll()
+  }
+
+  // During ignition-off, pending GATT operations can fail before didDisconnect.
+  // Keep the reconnect preference and let the central handle the disconnect.
+  private func handleError(_ error: Error, from p: CBPeripheral) {
+    guard p.state == .connected else { return }
+    fail(error.localizedDescription)
+  }
+
+  private func fail(_ message: String) {
+    setEnabled(false)
+    update(message)
+  }
+
+  func peripheral(_ p: CBPeripheral, didDiscoverServices error: Error?) {
+    guard p === bike, case .discovering = phase else { return }
+    let services = (p.services ?? []).filter { remaining.contains($0.uuid) }
+    if let error { return handleError(error, from: p) }
+    guard services.count == remaining.count else {
+      return fail("Missing Honda SAB services")
+    }
+    for service in services { p.discoverCharacteristics(nil, for: service) }
+  }
+
+  func peripheral(
+    _ p: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?
+  ) {
+    guard p === bike, remaining.remove(service.uuid) != nil else { return }
+    if let error { return handleError(error, from: p) }
+    for channel in Channel.allCases where channel.service == service.uuid {
+      let matches = (service.characteristics ?? []).filter {
+        $0.uuid.uuidString.hasPrefix(channel.rawValue + "-")
+          && $0.properties.contains(channel.properties)
+      }
+      guard matches.count == 1 else {
+        return fail("Unexpected SAB characteristic \(channel.rawValue)")
+      }
+      channels[channel] = matches[0]
+    }
+    guard remaining.isEmpty, let status = channels[.status] else { return }
+    phase = .status
+    update("Authenticating")
+    p.readValue(for: status)
+  }
+
+  private func authenticate(_ p: CBPeripheral, _ c: CBCharacteristic, _ value: Data) throws {
+    guard let control = channels[.control] else { return }
+    let key: Data
+    switch phase {
+    case .status where c === channels[.status]:
+      if value == Data([0]) {
+        let rsa = try HondaCrypto.makeRSAKey()
+        let command = try HondaCrypto.secureExchangeCommand(privateKey: rsa)
+        guard command.count == 129, p.maximumWriteValueLength(for: .withResponse) >= command.count
+        else {
+          return fail("Cannot send SAB key exchange")
+        }
+        phase = .exchange(rsa)
+        p.writeValue(command, for: control, type: .withResponse)
+        return
+      }
+      guard value == Data([1]) else { return fail("Unknown BTU security status") }
+      key = try HondaKeychain.load(p.identifier)
+    case .exchange(let rsa) where c === channels[.source]:
+      key = try HondaCrypto.aesKey(fromExchangeResponse: value, privateKey: rsa)
+      try HondaKeychain.save(key, for: p.identifier)
+    case .validate(let session) where c === channels[.source]:
+      _ = try HondaCrypto.checkValidationResponse(value, key: session)
+      phase = .subscribing
+      update("Setting up buttons")
+      subscriptions = [.buttons, .mode, .assign]
+      for channel in subscriptions {
+        guard let characteristic = channels[channel] else {
+          return fail("Missing notification channel")
+        }
+        if characteristic.isNotifying {
+          // Restored peripherals may still have their previous subscriptions.
+          subscriptions.remove(channel)
+        } else {
+          p.setNotifyValue(true, for: characteristic)
+        }
+      }
+      if subscriptions.isEmpty { assignSelect(p) }
+      return
+    default: return
+    }
+    phase = .validate(key)
+    p.writeValue(try HondaCrypto.validationCommand(key: key), for: control, type: .withResponse)
+  }
+
+  func peripheral(_ p: CBPeripheral, didWriteValueFor c: CBCharacteristic, error: Error?) {
+    guard p === bike, c === channels[.control], let source = channels[.source] else { return }
+    if let error { return handleError(error, from: p) }
+    p.readValue(for: source)
+  }
+
+  func peripheral(
+    _ p: CBPeripheral, didUpdateNotificationStateFor c: CBCharacteristic, error: Error?
+  ) {
+    guard p === bike, let channel = channels.first(where: { $0.value === c })?.key else { return }
+    if let error { return handleError(error, from: p) }
+    guard c.isNotifying else { return fail("Notifications stopped") }
+    guard subscriptions.remove(channel) != nil, subscriptions.isEmpty else { return }
+    assignSelect(p)
+  }
+
+  private func assignSelect(_ p: CBPeripheral) {
+    phase = .assigning
+    // Function registration, little-endian request 1, Select, simple assignment.
+    writes = [(.assign, Data([1, 1, 0, 4, 2]))]
+    peripheralIsReady(toSendWriteWithoutResponse: p)
+  }
+
+  func peripheralIsReady(toSendWriteWithoutResponse p: CBPeripheral) {
+    guard p === bike else { return }
+    while p.canSendWriteWithoutResponse, let (channel, bytes) = writes.first,
+      let c = channels[channel]
+    {
+      writes.removeFirst()
+      p.writeValue(bytes, for: c, type: .withoutResponse)
+    }
+  }
+
+  func peripheral(_ p: CBPeripheral, didUpdateValueFor c: CBCharacteristic, error: Error?) {
+    guard p === bike else { return }
+    if let error { return handleError(error, from: p) }
+    guard let bytes = c.value else { return fail("Empty BTU response") }
+    if c === channels[.status] || c === channels[.source] {
+      do { try authenticate(p, c, bytes) } catch { fail(String(describing: error)) }
+    } else if c === channels[.assign], case .assigning = phase, bytes.starts(with: [1, 1, 0]) {
+      guard bytes.count >= 4, [1, 13].contains(bytes[3]) else {
+        return fail("ENT assignment rejected")
+      }
+      phase = .requestingMode
+      // End registration, then request SAB phone mode with request ID 2.
+      writes = [(.assign, Data([3])), (.mode, Data([10, 2]))]
+      peripheralIsReady(toSendWriteWithoutResponse: p)
+    } else if c === channels[.mode], case .requestingMode = phase, bytes.starts(with: [10, 2]) {
+      guard bytes.count >= 3, bytes[2] == 1 else { return fail("Phone mode rejected") }
+      timeout?.cancel()
+      phase = .ready
+      update("Ready")
+    } else if c === channels[.buttons] {
+      if case .requestingMode = phase, bytes == Data([9]) {
+        timeout?.cancel()
+        phase = .ready
+      }
+      guard case .ready = phase else { return }
+      if bytes == Data([9]) { state = "Ready" }
+      if bytes == Data([10]) { state = "Connected · switch to phone mode" }
+      handleButton(bytes)
+    }
+  }
+
+  private func handleButton(_ bytes: Data) {
+    packet = bytes.map { String(format: "%02X", $0) }.joined(separator: " ")
+    release?.cancel()
+    report(ent.receive(bytes, at: ProcessInfo.processInfo.systemUptime))
+    if bytes == Data([4]) {
+      let work = DispatchWorkItem { [weak self] in
+        guard let self else { return }
+        self.report(self.ent.release())
+      }
+      release = work
+      DispatchQueue.main.asyncAfter(deadline: .now() + HondaENT.releaseGap, execute: work)
+    }
+  }
+
+  private func report(_ result: HondaENT.Gesture?) {
+    if let result { gesture = "ENT " + result.rawValue }
+    update()
+    if result == .long { bridge?.sendEvent(withName: "hondaVoice", body: nil) }
+  }
+}

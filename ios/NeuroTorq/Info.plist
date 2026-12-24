@@ -57,9 +57,9 @@
 		<true/>
 	</dict>
 	<key>NSBluetoothAlwaysUsageDescription</key>
-	<string>NeuroTorq uses Bluetooth Low Energy to connect to your ELM327 OBD2 adapter and read motorcycle telemetry.</string>
+	<string>NeuroTorq uses Bluetooth Low Energy to connect to your OBD2 adapter for telemetry and Honda handlebar switches for voice control.</string>
 	<key>NSBluetoothPeripheralUsageDescription</key>
-	<string>NeuroTorq uses Bluetooth Low Energy to communicate with your OBD2 adapter.</string>
+	<string>NeuroTorq uses Bluetooth Low Energy to communicate with your OBD2 adapter and Honda handlebar switches.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>bluetooth-central</string>

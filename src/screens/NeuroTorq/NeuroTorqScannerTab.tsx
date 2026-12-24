@@ -2,13 +2,17 @@ import React, {useState} from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
 import {observer} from 'mobx-react';
 
+import {hondaBTU} from '../../native/hondaBTU';
 import {telemetryStore} from '../../telemetry/TelemetryStore';
+import {HondaPanel} from './HondaPanel';
 import {RawConsoleScreen} from './RawConsoleScreen';
 import {ScannerScreen} from './ScannerScreen';
 import {colors} from './theme';
 
 export const NeuroTorqScannerTab: React.FC = observer(() => {
-  const [subTab, setSubTab] = useState<'scanner' | 'console'>('scanner');
+  const [subTab, setSubTab] = useState<'scanner' | 'console' | 'honda'>(
+    'scanner',
+  );
 
   const connectedDevice = telemetryStore.connectedDeviceId
     ? {
@@ -23,10 +27,7 @@ export const NeuroTorqScannerTab: React.FC = observer(() => {
     <View style={styles.root}>
       <View style={styles.segment}>
         <Pressable
-          style={[
-            styles.segBtn,
-            subTab === 'scanner' && styles.segBtnActive,
-          ]}
+          style={[styles.segBtn, subTab === 'scanner' && styles.segBtnActive]}
           onPress={() => setSubTab('scanner')}>
           <Text
             style={[
@@ -37,10 +38,7 @@ export const NeuroTorqScannerTab: React.FC = observer(() => {
           </Text>
         </Pressable>
         <Pressable
-          style={[
-            styles.segBtn,
-            subTab === 'console' && styles.segBtnActive,
-          ]}
+          style={[styles.segBtn, subTab === 'console' && styles.segBtnActive]}
           onPress={() => setSubTab('console')}>
           <Text
             style={[
@@ -50,6 +48,19 @@ export const NeuroTorqScannerTab: React.FC = observer(() => {
             Raw ELM Console
           </Text>
         </Pressable>
+        {hondaBTU.supported && (
+          <Pressable
+            style={[styles.segBtn, subTab === 'honda' && styles.segBtnActive]}
+            onPress={() => setSubTab('honda')}>
+            <Text
+              style={[
+                styles.segText,
+                subTab === 'honda' && styles.segTextActive,
+              ]}>
+              Honda BTU
+            </Text>
+          </Pressable>
+        )}
       </View>
 
       {subTab === 'scanner' ? (
@@ -63,7 +74,9 @@ export const NeuroTorqScannerTab: React.FC = observer(() => {
           endpoints={telemetryStore.selectedEndpoints}
           initializing={Boolean(telemetryStore.connectingDeviceId)}
           initReport={telemetryStore.initReport}
-          statusMessage={telemetryStore.errorMessage ?? telemetryStore.statusMessage}
+          statusMessage={
+            telemetryStore.errorMessage ?? telemetryStore.statusMessage
+          }
           onScan={() => telemetryStore.startScan()}
           onStopScan={() => telemetryStore.stopScan()}
           onConnect={device => telemetryStore.connectDevice(device)}
@@ -77,6 +90,8 @@ export const NeuroTorqScannerTab: React.FC = observer(() => {
             }
           }}
         />
+      ) : subTab === 'honda' ? (
+        <HondaPanel />
       ) : telemetryStore.elmClient ? (
         <RawConsoleScreen client={telemetryStore.elmClient} />
       ) : (
