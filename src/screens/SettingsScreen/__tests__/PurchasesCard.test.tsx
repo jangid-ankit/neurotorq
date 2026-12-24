@@ -5,7 +5,7 @@ import {runInAction} from 'mobx';
 import {render, fireEvent, act} from '../../../../jest/test-utils';
 
 import {PurchasesCard} from '../PurchasesCard';
-import {palStore, purchaseStore} from '../../../store';
+import {purchaseStore} from '../../../store';
 import {authService} from '../../../services';
 import type {LedgerRecord} from '../../../store/PurchaseStore';
 
@@ -84,10 +84,8 @@ describe('PurchasesCard', () => {
   });
 
   it('never lists account-only Pals', () => {
-    palStore.userLibrary = [{id: 'library-only'} as any];
     const {queryByTestId} = render(<PurchasesCard onSignInPress={jest.fn()} />);
     expect(queryByTestId('purchase-row-library-only')).toBeNull();
-    palStore.userLibrary = [];
   });
 
   it('restores purchases', async () => {

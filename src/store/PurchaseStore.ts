@@ -20,10 +20,14 @@ import type {
 import {UNKNOWN_CONTENT_VERSION} from '../services/iap/iapWire';
 import type {StorePlatform, VerifyResult} from '../services/iap/iapWire';
 import type {LinkOutcome} from '../services/iap/iapApi';
-import {changedCreatorFields} from '../services/iap/creatorContent';
+import {
+  changedCreatorFields,
+  type CreatorField,
+} from '../services/iap/creatorContent';
 import type {CreatorContent} from '../services/iap/creatorContent';
 import {PLUS_PRODUCT_IDS, isPlusProduct} from '../services/plus/catalog';
 import {palStore as defaultPalStore} from './PalStore';
+import type {Pal} from '../types/pal';
 
 import type {PalsHubPal} from '../types/palshub';
 
@@ -132,16 +136,21 @@ type RecordSnapshot = Pick<LedgerRecord, 'palId' | 'status'>;
 
 type TransientPhase = 'paying' | 'ready' | 'invalid' | 'restore_needed';
 
-type PalStoreDep = Pick<
-  typeof defaultPalStore,
-  | 'ready'
-  | 'pals'
-  | 'userLibrary'
-  | 'cachedPalsHubPals'
-  | 'installOwnedPal'
-  | 'applyCreatorUpdate'
-  | 'deletePal'
->;
+interface PalStoreDep {
+  ready: Promise<void>;
+  pals: Pal[];
+  userLibrary: PalsHubPal[];
+  cachedPalsHubPals: PalsHubPal[];
+  installOwnedPal: (
+    palsHubPal: PalsHubPal,
+  ) => Promise<{localPal: Pal; created: boolean}>;
+  applyCreatorUpdate: (
+    localPalId: string,
+    palsHubPal: PalsHubPal,
+    fields: ReadonlySet<CreatorField>,
+  ) => Promise<{thumbnailFailed: boolean}>;
+  deletePal: (id: string) => Promise<void>;
+}
 
 export interface PurchaseStoreDeps {
   api: IapApi;
@@ -1829,7 +1838,21 @@ export class PurchaseStore {
 export const purchaseStore = new PurchaseStore({
   api: iapApi,
   binding: bindingSource,
-  palStore: defaultPalStore,
+  palStore: {
+    get ready() {
+      return defaultPalStore.ready;
+    },
+    get pals() {
+      return defaultPalStore.pals;
+    },
+    userLibrary: [],
+    cachedPalsHubPals: [],
+    installOwnedPal: async () => {
+      throw new Error('PalsHub marketplace is disabled');
+    },
+    applyCreatorUpdate: async () => ({thumbnailFailed: false}),
+    deletePal: (id: string) => defaultPalStore.deletePal(id),
+  },
   auth: authService,
   storage: AsyncStorage,
   now: () => Date.now(),

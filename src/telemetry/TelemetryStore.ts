@@ -53,9 +53,11 @@ import {
   appendRideRows,
   createRideFile,
   deleteRide,
+  inspectRideCsvTail,
   loadAppState,
   loadRidesIndex,
   saveAppState,
+  saveRidesIndex,
   type SavedAdapterInfo,
   shareRideCsv,
   upsertRideSummary,
@@ -221,18 +223,44 @@ class TelemetryStore {
     this.initialized = true;
 
     try {
-      const [appStateData, ridesData, savedFuelMode] = await Promise.all([
+      const [appStateData, loadedRides, savedFuelMode] = await Promise.all([
         loadAppState(),
         loadRidesIndex(),
         AsyncStorage.getItem(FUEL_MODEL_STORAGE_KEY),
       ]);
+      const resolvedFuelMode: FuelModelMode =
+        savedFuelMode === 'speed-density' || savedFuelMode === 'ols'
+          ? savedFuelMode
+          : this.fuelModelMode;
+
+      // Close any orphaned rides left with endedAtMs === null (e.g. app killed
+      // or rebuilt mid-ride) so their duration never keeps ticking against Date.now().
+      let repairedAny = false;
+      const ridesData = await Promise.all(
+        loadedRides.map(async ride => {
+          if (ride.endedAtMs !== null) {
+            return ride;
+          }
+          repairedAny = true;
+          const tail = await inspectRideCsvTail(ride.filePath);
+          const closed: RideSummary = {
+            ...ride,
+            endedAtMs: tail.lastTimestampMs ?? ride.startedAtMs,
+            rowCount: Math.max(ride.rowCount, tail.rowCount),
+          };
+          await upsertRideInDb(closed, resolvedFuelMode).catch(() => {});
+          return closed;
+        }),
+      );
+      if (repairedAny) {
+        await saveRidesIndex(ridesData).catch(() => {});
+      }
+
       runInAction(() => {
         this.fuelTank = appStateData.fuelTank;
         this.lastAdapter = appStateData.lastAdapter;
         this.rides = ridesData;
-        if (savedFuelMode === 'speed-density' || savedFuelMode === 'ols') {
-          this.fuelModelMode = savedFuelMode;
-        }
+        this.fuelModelMode = resolvedFuelMode;
       });
     } catch {
       // Defaults remain active
@@ -496,6 +524,9 @@ class TelemetryStore {
       this.cmdRateHz = 0;
       this.statusMessage = 'Disconnected';
     });
+    this.lastSampleAtMs = 0;
+    this.lastSpeedKmh = null;
+    this.lastFuelRateLh = null;
     if (this.isMockMode) {
       this.restoreRealTransport();
     }
@@ -567,6 +598,11 @@ class TelemetryStore {
       return;
     }
     const now = Date.now();
+    this.csvBuffer = [];
+    this.lastFlushMs = now;
+    this.lastSampleAtMs = 0;
+    this.lastSpeedKmh = null;
+    this.lastFuelRateLh = null;
     const summary = await createRideFile(now);
     summary.milOn = this.healthCheck.milOn;
     summary.dtcCount = this.healthCheck.dtcCount;
@@ -575,7 +611,7 @@ class TelemetryStore {
     runInAction(() => {
       this.activeRide = summary;
       this.isRecording = true;
-      this.rides = [summary, ...this.rides];
+      this.rides = [{...summary}, ...this.rides];
       this.lastBucketMs = now;
       this.activeRideRpmSum = 0;
       this.activeRideRpmCount = 0;
@@ -590,7 +626,12 @@ class TelemetryStore {
       return;
     }
     await this.flushCsvBuffer();
-    const finished: RideSummary = {...this.activeRide, endedAtMs: Date.now()};
+    const ride = this.activeRide;
+    const finished: RideSummary = {...ride, endedAtMs: Date.now()};
+    this.csvBuffer = [];
+    this.lastSampleAtMs = 0;
+    this.lastSpeedKmh = null;
+    this.lastFuelRateLh = null;
     await upsertRideSummary(finished).catch(() => {});
     await upsertRideInDb(finished, this.fuelModelMode).catch(() => {});
     await saveAppState({
@@ -894,12 +935,20 @@ class TelemetryStore {
   }
 
   private async flushCsvBuffer(): Promise<void> {
-    if (!this.activeRide || this.csvBuffer.length === 0) {
+    const ride = this.activeRide;
+    if (!ride || this.csvBuffer.length === 0) {
       return;
     }
     const batch = this.csvBuffer.splice(0, this.csvBuffer.length);
+    const snapshot: RideSummary = {...ride};
     this.lastFlushMs = Date.now();
-    await appendRideRows(this.activeRide.filePath, batch);
+    await appendRideRows(snapshot.filePath, batch);
+    await upsertRideSummary(snapshot).catch(() => {});
+    runInAction(() => {
+      this.rides = this.rides.map(r =>
+        r.id === snapshot.id && r.endedAtMs === null ? snapshot : r,
+      );
+    });
   }
 
   get liveSnapshot(): LiveContextSnapshot {

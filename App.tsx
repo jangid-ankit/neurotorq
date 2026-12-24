@@ -200,7 +200,7 @@ const App = observer(() => {
                           options={{
                             headerRight: () => <PalHeaderRight />,
                             headerStyle: styles.headerWithoutDivider,
-                            title: 'Pals',
+                            title: 'Assistants',
                           }}
                         />
                         <Drawer.Screen

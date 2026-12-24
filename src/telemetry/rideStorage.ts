@@ -132,6 +132,40 @@ export async function appendRideRows(
   await appendFile(filePath, chunk, 'utf8');
 }
 
+/**
+ * Recovers the last recorded timestamp_ms and data row count from a ride CSV
+ * file (used to close orphaned rides left with endedAtMs === null after an
+ * app termination or Xcode rebuild mid-ride).
+ */
+export async function inspectRideCsvTail(
+  filePath: string,
+): Promise<{rowCount: number; lastTimestampMs: number | null}> {
+  try {
+    if (!(await exists(filePath))) {
+      return {rowCount: 0, lastTimestampMs: null};
+    }
+    const raw = await readFile(filePath, 'utf8');
+    const lines = raw
+      .split(/\r?\n/)
+      .map(line => line.trim())
+      .filter(line => line.length > 0);
+    if (lines.length <= 1) {
+      return {rowCount: 0, lastTimestampMs: null};
+    }
+    const lastLine = lines[lines.length - 1];
+    const firstComma = lastLine.indexOf(',');
+    const tsStr = firstComma === -1 ? lastLine : lastLine.slice(0, firstComma);
+    const parsedTs = Number(tsStr);
+    return {
+      rowCount: lines.length - 1,
+      lastTimestampMs:
+        Number.isFinite(parsedTs) && parsedTs > 0 ? parsedTs : null,
+    };
+  } catch {
+    return {rowCount: 0, lastTimestampMs: null};
+  }
+}
+
 export async function upsertRideSummary(summary: RideSummary): Promise<void> {
   const existing = await loadRidesIndex();
   const idx = existing.findIndex(r => r.id === summary.id);

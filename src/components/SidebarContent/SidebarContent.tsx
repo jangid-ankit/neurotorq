@@ -584,7 +584,7 @@ export const SidebarContent: React.FC<DrawerContentComponentProps> = observer(
               testID="drawer-item-models"
             />
             <Drawer.Item
-              label="Pals"
+              label="Assistants"
               icon={() => <PalIcon stroke={theme.colors.primary} />}
               onPress={() => navigateTo(ROUTES.PALS)}
               style={styles.menuDrawerItem}

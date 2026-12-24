@@ -80,7 +80,14 @@ interface Props {
   canManualReconnect: boolean;
 }
 
-function formatDuration(startMs: number, endMs: number | null): string {
+function formatDuration(
+  startMs: number,
+  endMs: number | null,
+  isCurrent: boolean,
+): string {
+  if (endMs === null && !isCurrent) {
+    return 'incomplete';
+  }
   const sec = Math.max(0, Math.round(((endMs ?? Date.now()) - startMs) / 1000));
   const m = Math.floor(sec / 60);
   const s = sec % 60;
@@ -544,7 +551,7 @@ export function RideScreen({
               <View style={styles.flex1}>
                 <Text style={styles.rideName}>
                   {formatTimestamp(ride.startedAtMs)} ·{' '}
-                  {formatDuration(ride.startedAtMs, ride.endedAtMs)}
+                  {formatDuration(ride.startedAtMs, ride.endedAtMs, isCurrent)}
                   {isCurrent ? ' (live)' : ''}
                 </Text>
                 <Text style={styles.monoSmall}>

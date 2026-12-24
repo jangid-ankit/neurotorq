@@ -952,9 +952,9 @@
     },
     "palSheet": {
       "title": {
-        "edit": "Edit Pal",
-        "newPal": "New Pal",
-        "newVideoPal": "New Video Pal"
+        "edit": "Edit Assistant",
+        "newPal": "New Assistant",
+        "newVideoPal": "New Video Assistant"
       },
       "description": "Description",
       "descriptionPlaceholder": "Enter a brief description of your pal",
@@ -993,10 +993,10 @@
     },
     "assistantPalSheet": {
       "title": {
-        "create": "Create Assistant Pal",
-        "edit": "Edit Assistant Pal"
+        "create": "Create Assistant",
+        "edit": "Edit Assistant"
       },
-      "palName": "Pal Name",
+      "palName": "Assistant Name",
       "palNamePlaceholder": "Name",
       "defaultModel": "Default Model",
       "defaultModelPlaceholder": "Select model",
@@ -1095,7 +1095,7 @@
       "menuItems": {
         "chat": "Chat",
         "models": "Models",
-        "pals": "Pals",
+        "pals": "Assistants",
         "benchmark": "Benchmark",
         "settings": "Settings",
         "appInfo": "App Info",
@@ -1148,15 +1148,15 @@
       }
     },
     "palHeaderRight": {
-      "exportAllPals": "Export all pals",
-      "importPals": "Import pals",
-      "importSuccess": "Successfully imported {{count}} pal(s).",
-      "importError": "Failed to import pals. Please check the file format."
+      "exportAllPals": "Export all assistants",
+      "importPals": "Import assistants",
+      "importSuccess": "Successfully imported {{count}} assistant(s).",
+      "importError": "Failed to import assistants. Please check the file format."
     }
   },
   "palsScreen": {
     "sectionTitles": {
-      "myPalsLocal": "My Pals (local)",
+      "myPalsLocal": "My Assistants",
       "myLibrary": "My Library (palshub.ai)",
       "discoverPals": "Discover Pals (palshub.ai)"
     },
@@ -1173,14 +1173,14 @@
     "assistant": "Assistant",
     "roleplay": "Roleplay",
     "video": "Video",
-    "deletePal": "Delete Pal",
-    "deletePalMessage": "Are you sure you want to delete this pal?",
+    "deletePal": "Delete Assistant",
+    "deletePalMessage": "Are you sure you want to delete this assistant?",
     "missingModel": "Missing Model",
     "missingModelMessage": "The default model \"{{modelName}}\" for this pal is not available. Please download it in the edit sheet or select a different model.",
     "search": "Search",
     "profile": "Profile",
     "signIn": "Sign In",
-    "addPal": "Add Pal",
+    "addPal": "Add Assistant",
     "signInToAccessLibrary": "Sign in to access your library from palshub.ai",
     "signOut": "Sign Out",
     "signOutConfirmation": "Are you sure you want to sign out?",
@@ -1327,7 +1327,7 @@
   "screenTitles": {
     "chat": "Chat",
     "models": "Models",
-    "pals": "Pals (experimental)",
+    "pals": "Assistants",
     "benchmark": "Benchmark",
     "settings": "Settings",
     "appInfo": "App Info",

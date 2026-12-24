@@ -830,14 +830,14 @@ export const useChatSession = (
                 systemPrompt: nextPrompt,
                 isSystemPromptChanged: true,
               });
-              replyText = `Rewrote ${targetPal.name} system prompt (editable in Pals):\n\n${nextPrompt}`;
+              replyText = `Rewrote ${targetPal.name} system prompt (editable in Assistants):\n\n${nextPrompt}`;
             } else {
               replyText =
-                'Could not produce a valid rewritten prompt. Try being more specific or edit it manually in Pals.';
+                'Could not produce a valid rewritten prompt. Try being more specific or edit it manually in Assistants.';
             }
           } catch {
             replyText =
-              'Prompt rewrite failed on the active model. Try "Add to your system prompt: ..." or edit it manually in Pals.';
+              'Prompt rewrite failed on the active model. Try "Add to your system prompt: ..." or edit it manually in Assistants.';
           }
         }
       }

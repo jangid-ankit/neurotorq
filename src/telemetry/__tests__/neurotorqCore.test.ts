@@ -22,6 +22,8 @@ import {
   formatLiveSnapshotForPrompt,
   TelemetryRingBuffer,
 } from '../rollingAggregator';
+import {inspectRideCsvTail} from '../rideStorage';
+import {exists, readFile} from '@dr.pogodin/react-native-fs';
 
 describe('OLS fuel model & riding state (ride_signature)', () => {
   it('computes empirical OLS fuel rate from RPM and MAP (kPa -> psi)', () => {
@@ -246,5 +248,36 @@ describe('createCb350MockResponder', () => {
     ]);
 
     await client.detach();
+  });
+});
+
+describe('inspectRideCsvTail', () => {
+  it('recovers row count and last timestamp from a saved ride CSV', async () => {
+    (exists as jest.Mock).mockResolvedValueOnce(true);
+    (readFile as jest.Mock).mockResolvedValueOnce(
+      'timestamp_ms,dt_ms,sweep_ms\n1798087204920,,614\n1798087243064,400,398\n',
+    );
+
+    await expect(inspectRideCsvTail('/tmp/ride.csv')).resolves.toEqual({
+      rowCount: 2,
+      lastTimestampMs: 1798087243064,
+    });
+  });
+
+  it('returns zero rows and null timestamp for header-only or missing files', async () => {
+    (exists as jest.Mock).mockResolvedValueOnce(true);
+    (readFile as jest.Mock).mockResolvedValueOnce(
+      'timestamp_ms,dt_ms,sweep_ms\n',
+    );
+    await expect(inspectRideCsvTail('/tmp/empty.csv')).resolves.toEqual({
+      rowCount: 0,
+      lastTimestampMs: null,
+    });
+
+    (exists as jest.Mock).mockResolvedValueOnce(false);
+    await expect(inspectRideCsvTail('/tmp/missing.csv')).resolves.toEqual({
+      rowCount: 0,
+      lastTimestampMs: null,
+    });
   });
 });
