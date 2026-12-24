@@ -15,6 +15,7 @@ import {
   ASR_CHANNELS,
   ASR_CHUNK_BYTES,
   ASR_SAMPLE_RATE,
+  ASR_MAX_SEGMENT_MS,
 } from '../services/asr';
 import type {AsrTier} from '../services/asr';
 import {
@@ -52,10 +53,26 @@ import {
   voiceModeStore,
 } from '../store';
 import type {VoiceError, VoicePhase} from '../store';
+import NativeHardwareInfo from '../specs/NativeHardwareInfo';
 import {hondaBTU} from '../native/hondaBTU';
+import {isCpuOnlyContext} from '../utils/contextInitParamsVersions';
 import {acquireKeepAwake} from '../utils/keepAwake';
 import {ModelOrigin} from '../utils/types';
 import {startVoiceTrace, vtrace} from '../utils/voiceTrace';
+
+function traceRoute() {
+  if (__DEV__ || __E2E__) {
+    NativeHardwareInfo.getAudioRoute?.()
+      .then(route =>
+        vtrace('mic.route', {...route, app: AppState.currentState}),
+      )
+      .catch(() => vtrace('mic.route.unavailable'));
+  }
+}
+
+function rideCpuReady() {
+  return isCpuOnlyContext(modelStore.context, modelStore.activeContextSettings);
+}
 
 export type VoiceModeSheet =
   | {kind: 'teaser'}
@@ -137,6 +154,9 @@ class VoiceModeController {
   private pausedByInterruption = false;
   private releaseRide: (() => void) | null = null;
   private commandDeadline = 0;
+  private endpointTimer: ReturnType<typeof setTimeout> | null = null;
+  private speechDeadline = 0;
+  private lastAudio = 0;
   private actions: VoiceEntryActions = {
     openModelPicker: noop,
     focusInput: noop,
@@ -221,14 +241,34 @@ class VoiceModeController {
         );
         return;
       }
-      if (modelStore.context.gpu) {
+      const chat = chatSessionStore.activeSessionId;
+      vtrace('ride.cpu.check', {
+        gpu: modelStore.context.gpu,
+        layers: modelStore.activeContextSettings?.n_gpu_layers,
+        reload: !rideCpuReady(),
+      });
+      if (!rideCpuReady()) {
         try {
           const context = await modelStore.initContext(model, undefined, true);
-          if (!context || context.gpu) {
+          const settings = modelStore.activeContextSettings;
+          const current =
+            context &&
+            context.id === modelStore.context?.id &&
+            modelStore.activeModelId === model.id &&
+            chat === chatSessionStore.activeSessionId;
+          vtrace('ride.cpu.loaded', {
+            current: !!current,
+            gpu: modelStore.context?.gpu,
+            layers: settings?.n_gpu_layers,
+            cpu: settings?.devices?.[0] === 'CPU',
+            draft: settings?.spec_draft_n_gpu_layers,
+          });
+          if (!current || !rideCpuReady()) {
             warn('Ride voice needs a CPU model.');
             return;
           }
         } catch {
+          vtrace('ride.cpu.failed');
           warn('Could not load the model on CPU for ride voice.');
           return;
         }
@@ -317,10 +357,7 @@ class VoiceModeController {
     }
     if (
       this.actions.ride &&
-      (!this.focused ||
-        modelStore.appState !== 'active' ||
-        !modelStore.context ||
-        modelStore.context.gpu)
+      (!this.focused || modelStore.appState !== 'active' || !rideCpuReady())
     ) {
       warn('Start ride voice in the foreground with a local CPU model.');
       return;
@@ -370,6 +407,8 @@ class VoiceModeController {
         voiceModeStore.setLastError(null);
         this.commandDeadline = Date.now() + 8000;
         voiceModeStore.setRide('command');
+        traceRoute();
+        this.watchEndpoint(session);
       }
     });
     const offState = hondaBTU.observe(info => {
@@ -631,9 +670,14 @@ class VoiceModeController {
         return;
       }
       this.endpointer.reset();
-      this.listener = AudioRecord.on('data', (chunk: string) => {
-        if (!this.listener) {
+      let first = true;
+      const listener = AudioRecord.on('data', (chunk: string) => {
+        if (this.listener !== listener || !chunk) {
           return;
+        }
+        if (first) {
+          first = false;
+          traceRoute();
         }
         this.clearMicWatchdog();
         this.micRetried = false;
@@ -650,15 +694,20 @@ class VoiceModeController {
             Date.now() >= this.commandDeadline &&
             !this.endpointer.hasSpeech
           ) {
-            this.endpointer.reset();
-            voiceModeStore.setRide('waiting');
+            this.expireCommand();
             return;
           }
         }
+        this.lastAudio = Date.now();
         if (this.endpointer.push(toByteArray(chunk)) === 'endpoint') {
           this.endUtterance(session, 'auto');
+        } else if (this.endpointer.hasSpeech && !this.speechDeadline) {
+          this.clearEndpointTimer();
+          this.speechDeadline = this.lastAudio + ASR_MAX_SEGMENT_MS;
+          this.watchEndpoint(session);
         }
       });
+      this.listener = listener;
       AudioRecord.start();
       vtrace('mic.open');
       this.watchMic(session);
@@ -672,6 +721,47 @@ class VoiceModeController {
     }
   }
 
+  private clearEndpointTimer() {
+    if (this.endpointTimer !== null) {
+      clearTimeout(this.endpointTimer);
+      this.endpointTimer = null;
+    }
+    this.speechDeadline = 0;
+  }
+
+  private expireCommand() {
+    this.clearEndpointTimer();
+    this.endpointer.trace('noSpeech');
+    this.endpointer.reset();
+    voiceModeStore.setRide('waiting');
+  }
+
+  // The audio cap cannot advance when callbacks stop. Recheck the last
+  // arrival on wake instead of scheduling a timer for every PCM frame.
+  private watchEndpoint(session: number) {
+    const deadline = this.speechDeadline
+      ? Math.min(this.speechDeadline, this.lastAudio + VOICE_MIC_WATCHDOG_MS)
+      : this.commandDeadline;
+    this.endpointTimer = setTimeout(
+      () => {
+        this.endpointTimer = null;
+        if (!this.isListening(session)) {
+          return;
+        }
+        if (!this.endpointer.hasSpeech) {
+          this.expireCommand();
+        } else if (Date.now() >= this.speechDeadline) {
+          this.endUtterance(session, 'wall');
+        } else if (Date.now() - this.lastAudio >= VOICE_MIC_WATCHDOG_MS) {
+          this.endUtterance(session, 'stall');
+        } else {
+          this.watchEndpoint(session);
+        }
+      },
+      Math.max(0, deadline - Date.now()),
+    );
+  }
+
   private clearMicWatchdog(): void {
     if (this.micWatchdog) {
       vtrace('mic.watch.clear');
@@ -681,6 +771,8 @@ class VoiceModeController {
   }
 
   private stopCapture(): void {
+    this.clearEndpointTimer();
+    this.endpointer.trace('stop');
     this.clearMicWatchdog();
     this.endpointer.reset();
     if (!this.listener) {
@@ -701,7 +793,14 @@ class VoiceModeController {
     );
   }
 
-  private endUtterance(session: number, by: 'auto' | 'tap'): void {
+  private endUtterance(
+    session: number,
+    by: 'auto' | 'tap' | 'stall' | 'wall',
+  ): void {
+    this.clearEndpointTimer();
+    if (by !== 'auto') {
+      this.endpointer.trace(by);
+    }
     vtrace('utt.end', {by, voicedMs: this.endpointer.voicedMs});
     const utterance = this.endpointer.take();
     if (this.releaseRide) {

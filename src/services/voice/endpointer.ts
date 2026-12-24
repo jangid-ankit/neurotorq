@@ -1,11 +1,13 @@
 import {
+  ASR_CHUNK_BYTES,
+  ASR_SPEECH_MARGIN_DB,
   ASR_MAX_SEGMENT_MS,
   ASR_MIN_SPEECH_MS,
   ASR_SAMPLE_RATE,
   ASR_SEGMENT_LEAD_IN_MS,
   ASR_VAD_RMS_FLOOR,
 } from '../asr/constants';
-import {int16PcmToFloat32} from '../asr/energyVad';
+import {SpeechDetector} from '../asr/speechDetector';
 
 import {vtrace} from '../../utils/voiceTrace';
 
@@ -13,17 +15,17 @@ import {VOICE_ENDPOINT_HANG_MS} from './constants';
 
 const BYTES_PER_MS = (ASR_SAMPLE_RATE * 2) / 1000;
 
-const isVoiced = (chunk: Uint8Array): boolean => {
-  const samples = int16PcmToFloat32(chunk);
-  if (samples.length === 0) {
-    return false;
-  }
-  let sumSquares = 0;
-  for (let i = 0; i < samples.length; i++) {
-    sumSquares += samples[i]! * samples[i]!;
-  }
-  return Math.sqrt(sumSquares / samples.length) >= ASR_VAD_RMS_FLOOR;
-};
+// Keep the decoder's absolute minimum. Allow the live gate to rise by
+// at most one speech margin in a noisy room.
+const FLOOR_DB = 20 * Math.log10(ASR_VAD_RMS_FLOOR);
+const detector = () =>
+  new SpeechDetector({
+    floor: FLOOR_DB,
+    ceiling: FLOOR_DB + ASR_SPEECH_MARGIN_DB,
+    // A gated mic can deliver exact zeros before a quiet question. Let
+    // those frames establish a quiet room instead of using speech as room.
+    ignoreDigitalSilence: false,
+  });
 
 /**
  * Finds the end of one spoken utterance in a live 16-bit PCM stream: a
@@ -33,6 +35,17 @@ const isVoiced = (chunk: Uint8Array): boolean => {
  * dropped once the silence after them reaches the hang.
  */
 export class Endpointer {
+  private room = detector();
+  private started = 0;
+  private last = 0;
+  private callbacks = 0;
+  private received = 0;
+  private minBytes = Infinity;
+  private maxBytes = 0;
+  private maxGap = 0;
+  private low = 0;
+  private high = -Infinity;
+  private resets = 0;
   private chunks: Uint8Array[] = [];
   private bytes = 0;
   private voicedBytes = 0;
@@ -48,37 +61,79 @@ export class Endpointer {
   }
 
   push(chunk: Uint8Array): 'none' | 'endpoint' {
-    this.chunks.push(chunk);
-    this.bytes += chunk.length;
-    if (isVoiced(chunk)) {
-      if (this.voicedBytes === 0) {
-        vtrace('vad.start');
-      }
-      this.voicedBytes += chunk.length;
-      this.silentBytes = 0;
+    if (!chunk.length) {
+      return 'none';
+    }
+    const now = Date.now();
+    if (!this.callbacks) {
+      this.started = now;
     } else {
-      this.silentBytes += chunk.length;
+      this.maxGap = Math.max(this.maxGap, now - this.last);
     }
-
-    if (this.voicedBytes === 0) {
-      this.trimLeadIn();
-      return 'none';
+    this.last = now;
+    this.callbacks++;
+    this.received += chunk.length;
+    this.minBytes = Math.min(this.minBytes, chunk.length);
+    this.maxBytes = Math.max(this.maxBytes, chunk.length);
+    // Preserve ordering when the bridge batches speech and a pause together.
+    for (let i = 0; i < chunk.length; i += ASR_CHUNK_BYTES) {
+      const frame = chunk.subarray(i, i + ASR_CHUNK_BYTES);
+      this.chunks.push(frame);
+      this.bytes += frame.length;
+      const {speechBytes} = this.room.push(frame);
+      const db = Math.max(-100, Math.round(this.room.lastDb));
+      this.low = Math.min(this.low, db);
+      this.high = Math.max(this.high, db);
+      if (speechBytes) {
+        if (this.silentBytes && this.voicedBytes) {
+          this.resets++;
+        }
+        this.voicedBytes += speechBytes;
+        this.silentBytes = 0;
+      } else {
+        this.silentBytes += frame.length;
+      }
+      const paused = this.silentBytes >= VOICE_ENDPOINT_HANG_MS * BYTES_PER_MS;
+      const full = this.bytes >= ASR_MAX_SEGMENT_MS * BYTES_PER_MS;
+      if (paused || full) {
+        if (this.hasSpeech) {
+          this.trace(paused ? 'pause' : 'max');
+          return 'endpoint';
+        }
+        if (this.voicedBytes) {
+          this.resets++;
+          this.voicedBytes = 0;
+        }
+      }
+      if (!this.voicedBytes) {
+        this.trimLeadIn();
+      }
     }
-    const paused = this.silentBytes >= VOICE_ENDPOINT_HANG_MS * BYTES_PER_MS;
-    if (paused && !this.hasSpeech) {
-      vtrace('vad.drop', {voicedMs: this.voicedMs});
-      this.voicedBytes = 0;
-      this.trimLeadIn();
-      return 'none';
-    }
-    if (paused || this.bytes >= ASR_MAX_SEGMENT_MS * BYTES_PER_MS) {
-      vtrace('vad.end', {
-        by: paused ? 'pause' : 'max',
-        ms: Math.round(this.bytes / BYTES_PER_MS),
-      });
-      return 'endpoint';
+    if (this.callbacks % 40 === 0) {
+      this.trace('progress');
     }
     return 'none';
+  }
+
+  trace(reason: string) {
+    if (!this.callbacks) {
+      return;
+    }
+    vtrace('vad.stats', {
+      reason,
+      calls: this.callbacks,
+      minBytes: this.minBytes,
+      maxBytes: this.maxBytes,
+      wallMs: Date.now() - this.started,
+      audioMs: Math.round(this.received / BYTES_PER_MS),
+      maxGapMs: this.maxGap,
+      lastDb: Math.max(-100, Math.round(this.room.lastDb)),
+      lowDb: this.low,
+      highDb: this.high,
+      voicedMs: this.voicedMs,
+      quietMs: Math.round(this.silentBytes / BYTES_PER_MS),
+      resets: this.resets,
+    });
   }
 
   /** A manual endpoint: true when there is speech to transcribe. */
@@ -99,6 +154,15 @@ export class Endpointer {
   }
 
   reset(): void {
+    this.room = detector();
+    this.callbacks = 0;
+    this.received = 0;
+    this.maxBytes = 0;
+    this.maxGap = 0;
+    this.resets = 0;
+    this.minBytes = Infinity;
+    this.low = 0;
+    this.high = -Infinity;
     this.chunks = [];
     this.bytes = 0;
     this.voicedBytes = 0;

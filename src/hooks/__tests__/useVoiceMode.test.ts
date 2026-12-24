@@ -205,6 +205,7 @@ describe('useVoiceMode', () => {
       model.activeModelId = localModel.id;
       model.isContextLoading = false;
       model.context = {id: 'ctx-1'};
+      model.activeContextSettings = {devices: ['CPU'], n_gpu_layers: 0};
       model.appState = 'active';
       model.loadedModelBytes = 1e9;
       model.availableMemoryCeiling = 5e9;
@@ -216,6 +217,43 @@ describe('useVoiceMode', () => {
       tts.currentVoice = {id: 'F1', name: 'F1', engine: 'supertonic'};
       tts.phononSupported = false;
     });
+  });
+
+  it('submits voiced audio once if PCM stops, allowing delayed chunks', async () => {
+    jest.useFakeTimers();
+    try {
+      const {enter, turns, hook} = renderVoiceMode();
+      await enter();
+      speak(400);
+      act(() => jest.advanceTimersByTime(700));
+      speak(300);
+      act(() => jest.advanceTimersByTime(700));
+      expect(turns).toHaveLength(0);
+      act(() => jest.advanceTimersByTime(VOICE_MIC_WATCHDOG_MS));
+      expect(turns).toHaveLength(1);
+      act(() => hook.result.current.tapCloud());
+      expect(turns).toHaveLength(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('caps wall time even when slow PCM never reaches the audio cap', async () => {
+    jest.useFakeTimers();
+    try {
+      const {enter, turns} = renderVoiceMode();
+      await enter();
+      speak(300);
+      for (let i = 0; i < 12; i++) {
+        act(() => jest.advanceTimersByTime(2000));
+        speak(50);
+      }
+      expect(turns).toHaveLength(0);
+      act(() => jest.advanceTimersByTime(1000));
+      expect(turns).toHaveLength(1);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   describe('Honda ride voice', () => {
@@ -232,6 +270,46 @@ describe('useVoiceMode', () => {
       button.mockRestore();
       state.mockRestore();
       session.mockRestore();
+    });
+
+    it('prepares the active chat on CPU before opening the mic', async () => {
+      const {hook, engine} = renderVoiceMode();
+      runInAction(() => {
+        model.context = {id: 'gpu', gpu: true};
+        model.activeContextSettings = {devices: ['Metal'], n_gpu_layers: 99};
+      });
+      model.initContext.mockImplementationOnce(async () => {
+        expect(AudioRecord.start).not.toHaveBeenCalled();
+        runInAction(() => {
+          model.context = {id: 'cpu', gpu: false};
+          model.activeContextSettings = {devices: ['CPU'], n_gpu_layers: 0};
+        });
+        return model.context;
+      });
+      await act(async () =>
+        hook.result.current.requestEntry({...actions, ride: true}),
+      );
+      expect(model.initContext).toHaveBeenCalledWith(
+        expect.objectContaining({id: localModel.id}),
+        undefined,
+        true,
+      );
+      expect(chatSessionStore.activeSessionId).toBe('session-1');
+      expect(engine.prepare).toHaveBeenCalledWith('base', true);
+      expect(AudioRecord.start).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not arm when the returned CPU context is not active', async () => {
+      const {hook} = renderVoiceMode();
+      runInAction(() => {
+        model.context = {id: 'gpu', gpu: true};
+      });
+      model.initContext.mockResolvedValueOnce({id: 'cpu', gpu: false});
+      await act(async () =>
+        hook.result.current.requestEntry({...actions, ride: true}),
+      );
+      expect(AudioRecord.start).not.toHaveBeenCalled();
+      expect(voiceModeStore.ride).toBe('off');
     });
 
     it('keeps one mic through Home and replies, discarding audio outside ENT turns', async () => {
@@ -270,6 +348,50 @@ describe('useVoiceMode', () => {
       expect(session).toHaveBeenLastCalledWith(false);
       expect(modelStore.enableAutoRelease).toHaveBeenCalledWith('honda-voice');
       expect(voiceModeStore.ride).toBe('off');
+    });
+
+    it('expires an unvoiced ENT request even without more callbacks', async () => {
+      jest.useFakeTimers();
+      try {
+        const {hook, turns} = renderVoiceMode();
+        await act(async () =>
+          hook.result.current.requestEntry({...actions, ride: true}),
+        );
+        speak(50, SILENT);
+        act(() => button.mock.calls[0][0]());
+        speak(100);
+        act(() => jest.advanceTimersByTime(8000));
+        expect(voiceModeStore.ride).toBe('waiting');
+        speak(500);
+        speak(700, SILENT);
+        expect(turns).toHaveLength(0);
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('cancels the voiced watchdog when an interruption ends the ride', async () => {
+      jest.useFakeTimers();
+      try {
+        const {hook, turns} = renderVoiceMode();
+        await act(async () =>
+          hook.result.current.requestEntry({...actions, ride: true}),
+        );
+        speak(50, SILENT);
+        act(() => button.mock.calls[0][0]());
+        speak(500);
+        const calls = (onAudioInterruption as jest.Mock).mock.calls;
+        act(() => calls[calls.length - 1][0]({type: 'began'}));
+        act(() => jest.advanceTimersByTime(30000));
+        expect(turns).toHaveLength(0);
+        expect(voiceModeStore.ride).toBe('off');
+        expect(AudioRecord.stop).toHaveBeenCalledTimes(1);
+        expect(modelStore.enableAutoRelease).toHaveBeenCalledWith(
+          'honda-voice',
+        );
+      } finally {
+        jest.useRealTimers();
+      }
     });
 
     it('ends on mute and ignores later button events', async () => {

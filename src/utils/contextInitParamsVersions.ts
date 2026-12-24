@@ -9,6 +9,22 @@ import {Platform} from 'react-native';
 
 export const CURRENT_CONTEXT_INIT_PARAMS_VERSION = '2.4';
 
+// llama.rn treats an empty device list as automatic selection. Only an
+// explicit CPU selection excludes offload devices, even with zero layers.
+export function isCpuOnlyContext(
+  context: {gpu: boolean} | null | undefined,
+  settings: ContextInitParams | undefined,
+): boolean {
+  return (
+    !!context &&
+    !context.gpu &&
+    settings?.devices?.length === 1 &&
+    settings.devices[0] === 'CPU' &&
+    settings.n_gpu_layers === 0 &&
+    !settings.spec_draft_n_gpu_layers
+  );
+}
+
 export const createContextInitParams = (
   initParams: Omit<ContextParams, 'model'>,
 ): ContextInitParams => {

@@ -122,6 +122,7 @@ import {vtrace} from '../utils/voiceTrace';
 import {
   createContextInitParams,
   createDefaultContextInitParams,
+  isCpuOnlyContext,
 } from '../utils/contextInitParamsVersions';
 import NativeHardwareInfo from '../specs/NativeHardwareInfo';
 import {defaultFlashAttnType} from '../utils/flashAttnCompatibility';
@@ -2486,7 +2487,8 @@ class ModelStore {
         if (
           this.activeModelId === model.id &&
           this.context &&
-          !(cpuOnly && this.context.gpu)
+          (!cpuOnly ||
+            isCpuOnlyContext(this.context, this.activeContextSettings))
         ) {
           console.log(
             `[ModelStore] Model "${model.name}" is already loaded, skipping`,
@@ -2563,7 +2565,7 @@ class ModelStore {
         n_gpu_layers: 0,
         spec_draft_n_gpu_layers: 0,
         no_gpu_devices: true,
-        devices: [],
+        devices: ['CPU'],
       });
     }
 

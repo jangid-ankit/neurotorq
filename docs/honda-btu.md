@@ -18,6 +18,14 @@ Use a **brief ENT tap**. This CB350RS sent `04` for a tap. Holding ENT appeared 
 
 The microphone stays active during standby and replies. The app discards those audio chunks before speech detection or transcription. Only an ENT-triggered question enters normal chat processing. This costs battery. Ride voice uses CPU inference because [iOS restricts Metal in the background](https://developer.apple.com/documentation/metal/preparing-your-metal-app-to-run-in-the-background). A GPU model reloads on CPU and remains there until unloaded. Saved preferences are unchanged. The app cannot listen after termination.
 
+## Verify automatic submission while parked
+
+1. Start with a GPU model and an existing chat. Ask a short question in ordinary voice mode. Pause briefly mid-question, finish speaking, and check that exactly one reply starts without a cloud tap.
+2. Close voice mode. Start Ride Voice with the same model and chat. Wait for **ENT ready** before locking the phone. Use one short ENT tap per question and let the reply finish. Repeat twice without waking the screen. Try both quiet and steady background noise.
+3. Tap ENT and remain silent for eight seconds. Check that no message appears and the next short tap works. End the ride and verify that the mic indicator clears, the chat is intact, and the saved GPU choice is unchanged.
+
+For diagnosis, use a Debug build and filter the console for `[voiceTrace]`. The standalone Release build omits this trace. Check `ride.cpu.check` and, after a reload, `ride.cpu.loaded` for the current context, CPU selection and zero offload layers. `mic.route` reports port types and app state. Compare `vad.stats` audio and wall time, callback gaps, signal levels and silence resets. A normal turn ends with `reason=pause`. A voiced turn can also end at the audio cap (`max`), after three seconds without PCM (`stall`), or after 25 seconds of wall time from confirmed speech (`wall`). If `utt.end` appears, follow the phase changes and `turn.done` to locate any delay after capture.
+
 ## Implementation notes
 
 ScooterLink and OpenSAB match the Visteon 5801 capture for security, assignment, data, vehicle information and firmware update services. The manager resolves each required characteristic by service, prefix and properties. Firmware and additional diagnostic services are untouched. Background BLE restoration runs independently of OBD polling.

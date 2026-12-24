@@ -42,6 +42,15 @@ function frameDb(frame: Uint8Array): number {
  */
 export class SpeechDetector {
   private levels: number[] = [];
+  lastDb = -Infinity;
+
+  constructor(
+    private readonly limits = {
+      floor: ASR_SPEECH_FLOOR_DBFS,
+      ceiling: ASR_SPEECH_CEILING_DBFS,
+      ignoreDigitalSilence: true,
+    },
+  ) {}
 
   push(chunk: Uint8Array): SpeechInChunk {
     let speechBytes = 0;
@@ -49,7 +58,8 @@ export class SpeechDetector {
     for (let offset = 0; offset < chunk.length; offset += ASR_CHUNK_BYTES) {
       const frame = chunk.subarray(offset, offset + ASR_CHUNK_BYTES);
       const db = frameDb(frame);
-      if (db < ASR_DIGITAL_SILENCE_DBFS) {
+      this.lastDb = db;
+      if (this.limits.ignoreDigitalSilence && db < ASR_DIGITAL_SILENCE_DBFS) {
         continue;
       }
       if (frame.length === ASR_CHUNK_BYTES) {
@@ -61,7 +71,7 @@ export class SpeechDetector {
       if (db >= this.threshold()) {
         speechBytes += frame.length;
       }
-      if (db >= ASR_SPEECH_CEILING_DBFS) {
+      if (db >= this.limits.ceiling) {
         aboveCeiling = true;
       }
     }
@@ -70,13 +80,13 @@ export class SpeechDetector {
 
   private threshold(): number {
     if (this.levels.length === 0) {
-      return ASR_SPEECH_CEILING_DBFS;
+      return this.limits.ceiling;
     }
     const sorted = [...this.levels].sort((a, b) => a - b);
     const room = sorted[Math.min(ASR_NOISE_RANK, sorted.length) - 1]!;
     return Math.min(
-      ASR_SPEECH_CEILING_DBFS,
-      Math.max(ASR_SPEECH_FLOOR_DBFS, room + ASR_SPEECH_MARGIN_DB),
+      this.limits.ceiling,
+      Math.max(this.limits.floor, room + ASR_SPEECH_MARGIN_DB),
     );
   }
 }

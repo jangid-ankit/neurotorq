@@ -52,6 +52,41 @@ describe('Endpointer', () => {
     expect(endpointer.hasSpeech).toBe(false);
   });
 
+  it('keeps a short quiet question after digital silence', () => {
+    const ep = new Endpointer();
+    pushFor(ep, silent, 500);
+    pushFor(ep, () => chunk(0.014), 300);
+    expect(ep.tap()).toBe(true);
+    expect(pushFor(ep, silent, 600)).toContain('endpoint');
+  });
+
+  it('counts speech and trailing silence separately in one batched callback', () => {
+    const ep = new Endpointer();
+    const batch = new Uint8Array(18 * ASR_CHUNK_BYTES);
+    for (let i = 0; i < 6; i++) {
+      batch.set(voiced(), i * ASR_CHUNK_BYTES);
+    }
+    expect(ep.push(batch)).toBe('endpoint');
+    expect(ep.voicedMs).toBe(300);
+    expect(ep.take().length).toBe(batch.length);
+  });
+
+  it('recognizes a return to steady noise above the fixed floor', () => {
+    const ep = new Endpointer();
+    const room = () => chunk(0.018);
+    expect(pushFor(ep, room, 1500)).not.toContain('endpoint');
+    pushFor(ep, voiced, 500);
+    expect(pushFor(ep, room, 400)).not.toContain('endpoint');
+    pushFor(ep, voiced, 300);
+    expect(pushFor(ep, room, 600)).toContain('endpoint');
+  });
+
+  it('does not submit a steady elevated room level alone', () => {
+    const ep = new Endpointer();
+    expect(pushFor(ep, () => chunk(0.018), 26000)).not.toContain('endpoint');
+    expect(ep.tap()).toBe(false);
+  });
+
   it('endpoints at the 25 s cap while speech goes on', () => {
     const endpointer = new Endpointer();
     const results = pushFor(endpointer, voiced, 25_000);

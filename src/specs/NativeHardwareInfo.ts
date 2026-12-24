@@ -37,6 +37,7 @@ export interface GPUInfo {
 
 export interface Spec extends TurboModule {
   getCPUInfo(): Promise<CPUInfo>;
+  getAudioRoute?(): Promise<{input: string; output: string}>;
   getGPUInfo(): Promise<GPUInfo>;
   getChipset?(): Promise<string>; // Android only
   /**

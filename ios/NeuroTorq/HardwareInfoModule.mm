@@ -1,3 +1,4 @@
+#import <AVFoundation/AVFoundation.h>
 #import <React/RCTBridgeModule.h>
 #import <UIKit/UIKit.h>
 #import <Metal/Metal.h>
@@ -12,6 +13,17 @@
 @implementation HardwareInfoModule
 
 RCT_EXPORT_MODULE(HardwareInfo)
+
+RCT_EXPORT_METHOD(getAudioRoute:(RCTPromiseResolveBlock)resolve
+                  rejecter:(RCTPromiseRejectBlock)reject)
+{
+  AVAudioSessionRouteDescription *route = AVAudioSession.sharedInstance.currentRoute;
+  // Port types only. Device names and unique identifiers are private.
+  resolve(@{
+    @"input": [[route.inputs valueForKey:@"portType"] componentsJoinedByString:@","],
+    @"output": [[route.outputs valueForKey:@"portType"] componentsJoinedByString:@","]
+  });
+}
 
 RCT_EXPORT_METHOD(getCPUInfo:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject)

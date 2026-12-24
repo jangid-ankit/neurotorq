@@ -229,23 +229,32 @@ describe('ModelStore', () => {
       expect(nativeInit.mock.calls[0][0].devices).toEqual(['HTP0']);
     });
 
-    it('reloads a GPU context on CPU for a ride without changing preferences', async () => {
-      Platform.OS = 'ios';
-      const saved = JSON.parse(JSON.stringify(modelStore.contextInitParams));
-      await modelStore.initContext(basicModel);
-      runInAction(() => {
-        modelStore.context!.gpu = true;
-      });
-      await modelStore.initContext(basicModel, undefined, true);
-      expect(nativeInit).toHaveBeenCalledTimes(2);
-      expect(nativeInit.mock.calls[1][0]).toMatchObject({
-        devices: [],
-        no_gpu_devices: true,
-        n_gpu_layers: 0,
-        spec_draft_n_gpu_layers: 0,
-      });
-      expect(modelStore.contextInitParams).toEqual(saved);
-    });
+    it.each([true, false])(
+      'reloads automatic selection (gpu=%s) on CPU for a ride without changing preferences',
+      async gpu => {
+        Platform.OS = 'ios';
+        const saved = JSON.parse(JSON.stringify(modelStore.contextInitParams));
+        await modelStore.initContext(basicModel);
+        runInAction(() => {
+          modelStore.context!.gpu = gpu;
+        });
+        await modelStore.initContext(basicModel, undefined, true);
+        expect(nativeInit).toHaveBeenCalledTimes(2);
+        expect(nativeInit.mock.calls[1][0]).toMatchObject({
+          devices: ['CPU'],
+          no_gpu_devices: true,
+          n_gpu_layers: 0,
+          spec_draft_n_gpu_layers: 0,
+        });
+        expect(modelStore.activeContextSettings).toMatchObject({
+          devices: ['CPU'],
+          n_gpu_layers: 0,
+          spec_draft_n_gpu_layers: 0,
+        });
+        expect(modelStore.activeModelId).toBe(basicModel.id);
+        expect(modelStore.contextInitParams).toEqual(saved);
+      },
+    );
 
     it('preserves an explicit zero GPU-layer setting', async () => {
       modelStore.setNGPULayers(0);
