@@ -12,7 +12,8 @@ final class HondaBTUTests: XCTestCase {
     XCTAssertEqual(tap?.requestsVoice(allowTap: true), true)
     let results = [2.0, 2.3, 2.6, 2.9].compactMap { ent.receive(select, at: $0) }
     XCTAssertEqual(results, [.long])
-    XCTAssertEqual(results.first?.requestsVoice(allowTap: false), true)
+    XCTAssertEqual(results.first?.requestsVoice(allowTap: false), false)
+    XCTAssertEqual(results.first?.requestsVoice(allowTap: true), false)
     XCTAssertNil(ent.release())
   }
 

@@ -34,10 +34,14 @@ export class CascadeVoiceEngine implements VoiceEngine {
   readonly id = 'cascade';
   private tier: AsrTier | null = null;
 
-  async prepare(tier: AsrTier): Promise<void> {
+  async prepare(tier: AsrTier, cpuOnly = false): Promise<void> {
     this.tier = tier;
     const started = Date.now();
-    await whisperAsrEngine.preload(tier);
+    if (cpuOnly) {
+      await whisperAsrEngine.preload(tier, true);
+    } else {
+      await whisperAsrEngine.preload(tier);
+    }
     const whisperLoaded = Date.now();
     const voice = ttsStore.currentVoice;
     if (voice) {

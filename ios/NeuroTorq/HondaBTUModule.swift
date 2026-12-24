@@ -33,7 +33,14 @@ final class HondaBTUModule: RCTEventEmitter {
     DispatchQueue.main.async { HondaBTUManager.shared.requestVoice() }
   }
 
-  @objc func setThreshold(_ ms: NSNumber) {
-    DispatchQueue.main.async { HondaBTUManager.shared.setThreshold(ms.intValue) }
+  @objc func startRideVoice() {
+    DispatchQueue.main.async {
+      self.sendEvent(withName: "hondaVoice", body: ["ride": true])
+    }
+  }
+
+  @objc func setRideActive(_ active: Bool) {
+    // Registration defaults are process-local. Never restore a live mic on launch.
+    UserDefaults.standard.register(defaults: ["NeuroTorq.RideMicActive": active])
   }
 }

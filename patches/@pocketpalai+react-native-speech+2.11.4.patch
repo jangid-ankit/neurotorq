@@ -1,0 +1,28 @@
+diff --git a/node_modules/@pocketpalai/react-native-speech/ios/RNSpeech.mm b/node_modules/@pocketpalai/react-native-speech/ios/RNSpeech.mm
+--- a/node_modules/@pocketpalai/react-native-speech/ios/RNSpeech.mm
++++ b/node_modules/@pocketpalai/react-native-speech/ios/RNSpeech.mm
+@@ -254,2 +254,4 @@
+ - (void)activateDuckingSession {
++  // The foreground-started ride recorder owns the shared playAndRecord session.
++  if ([[NSUserDefaults standardUserDefaults] boolForKey:@"NeuroTorq.RideMicActive"]) return;
+   _osDuckGeneration++;
+@@ -284,2 +286,4 @@
+ - (void)deactivateDuckingSession {
++  // The foreground-started ride recorder owns the shared playAndRecord session.
++  if ([[NSUserDefaults standardUserDefaults] boolForKey:@"NeuroTorq.RideMicActive"]) return;
+   _osDuckGeneration++;
+@@ -327,2 +331,4 @@
+ - (void)configureSilentModeSession:(NSString *)silentMode {
++  // The foreground-started ride recorder owns the shared playAndRecord session.
++  if ([[NSUserDefaults standardUserDefaults] boolForKey:@"NeuroTorq.RideMicActive"]) return;
+   if (isDucking || [silentMode isEqualToString:@"obey"]) {
+@@ -605,2 +611,4 @@
+ - (void)activateAudioSession:(BOOL)ducking silentMode:(NSString *)silentMode {
++  // The foreground-started ride recorder owns the shared playAndRecord session.
++  if ([[NSUserDefaults standardUserDefaults] boolForKey:@"NeuroTorq.RideMicActive"]) return;
+   // The session is the neural player's now: an OS idle deactivation must not end it.
+@@ -639,2 +647,4 @@
+ - (void)deactivateAudioSession {
++  // The foreground-started ride recorder owns the shared playAndRecord session.
++  if ([[NSUserDefaults standardUserDefaults] boolForKey:@"NeuroTorq.RideMicActive"]) return;
+   AVAudioSession *audioSession = [AVAudioSession sharedInstance];

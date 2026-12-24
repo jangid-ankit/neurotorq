@@ -1,13 +1,13 @@
 import Foundation
 
-/// SAB Select is a train of 04 notifications without a release event.
+/// The CB350RS sends 04 for a tap. A hardware hold can change dash mode.
 /// Only observed repeats count toward a hold. Silence can only end a press.
 struct HondaENT {
   enum Gesture: String {
     case short, long
 
     func requestsVoice(allowTap: Bool) -> Bool {
-      self == .long || allowTap
+      self == .short && allowTap
     }
   }
   static let releaseGap: TimeInterval = 0.5

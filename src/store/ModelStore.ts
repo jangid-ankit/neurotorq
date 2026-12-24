@@ -2392,7 +2392,7 @@ class ModelStore {
    * @param mmProjPath Optional path to a projection model for multimodal support
    * @returns The initialized LlamaContext, or null if cancelled/skipped
    */
-  initContext = async (model: Model, mmProjPath?: string) => {
+  initContext = async (model: Model, mmProjPath?: string, cpuOnly = false) => {
     // Benchmark mode owns the native context lifecycle end-to-end.
     // Reject synchronously so any racing caller (ChatView auto-load, header,
     // sheet) fails fast instead of silently shadowing the matrix's per-cell
@@ -2483,7 +2483,11 @@ class ModelStore {
         }
 
         // Skip if already loaded
-        if (this.activeModelId === model.id && this.context) {
+        if (
+          this.activeModelId === model.id &&
+          this.context &&
+          !(cpuOnly && this.context.gpu)
+        ) {
           console.log(
             `[ModelStore] Model "${model.name}" is already loaded, skipping`,
           );
@@ -2503,6 +2507,7 @@ class ModelStore {
           isMultimodalInit,
           projectionModel,
           draftConfig,
+          cpuOnly,
         );
       });
 
@@ -2533,6 +2538,7 @@ class ModelStore {
     isMultimodalInit: boolean = false,
     projectionModel?: Model,
     draftConfig?: DraftConfig,
+    cpuOnly = false,
   ): Promise<LlamaContext> {
     const filePath = await this.getModelFullPath(model);
     if (!filePath) {
@@ -2550,6 +2556,16 @@ class ModelStore {
       filePath,
       draftConfig,
     );
+
+    // iOS restricts Metal after Home. Do not change the saved model settings.
+    if (cpuOnly) {
+      Object.assign(effectiveSettings, {
+        n_gpu_layers: 0,
+        spec_draft_n_gpu_layers: 0,
+        no_gpu_devices: true,
+        devices: [],
+      });
+    }
 
     try {
       // Create properly versioned ContextInitParams
@@ -2583,7 +2599,7 @@ class ModelStore {
           // Apply effective value: clamp image_max_tokens to n_ctx
           const success = await ctx.initMultimodal({
             path: mmProjPath,
-            use_gpu: !this.contextInitParams.no_gpu_devices,
+            use_gpu: !cpuOnly && !this.contextInitParams.no_gpu_devices,
             image_max_tokens: Math.min(
               this.contextInitParams.image_max_tokens ?? 512,
               this.contextInitParams.n_ctx,

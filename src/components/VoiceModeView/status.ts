@@ -26,7 +26,22 @@ export const voiceStatus = (
   micMuted: boolean,
   error: VoiceError | null,
   strings: VoiceModeStrings,
+  ride: 'off' | 'warming' | 'waiting' | 'command' = 'off',
 ): {title: string; hint: string; isError: boolean} => {
+  if (phase === 'listening' && ride === 'waiting' && !error) {
+    return {
+      title: 'ENT ready',
+      hint: 'Mic on · Tap ENT for one question. Close or mute to end ride voice.',
+      isError: false,
+    };
+  }
+  if (ride === 'warming') {
+    return {
+      title: 'Starting ride voice',
+      hint: 'Stay here until ENT is ready.',
+      isError: false,
+    };
+  }
   const key = phase === 'starting' ? 'starting' : voiceVisual(phase, micMuted);
   const title = strings[`${key}Title`];
   if (error === 'transcribe_failed') {

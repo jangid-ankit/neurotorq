@@ -60,7 +60,7 @@ final class HondaBTUManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
   private var release: DispatchWorkItem?
   private var ent = HondaENT()
   private var trace = HondaButtonTrace()
-  private var allowTap: Bool { defaults.bool(forKey: "honda.allowTap") }
+  private var allowTap: Bool { defaults.object(forKey: "honda.allowTap") as? Bool ?? true }
   private var state = "Off"
   private var packet = "—"
   private var gesture = "—"
@@ -70,7 +70,7 @@ final class HondaBTUManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
     [
       "enabled": enabled, "state": state, "packet": packet, "gesture": gesture,
       "allowTap": allowTap, "recent": trace.recent, "count": trace.count,
-      "threshold": ent.thresholdMS, "device": bike?.name ?? Self.targetName,
+      "device": bike?.name ?? Self.targetName,
     ]
   }
 
@@ -80,8 +80,6 @@ final class HondaBTUManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
   }
 
   func restoreIfEnabled() {
-    let threshold = defaults.integer(forKey: "honda.threshold")
-    if threshold > 0 { ent.thresholdMS = threshold }
     if enabled { start() }
   }
 
@@ -90,12 +88,6 @@ final class HondaBTUManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
     release?.cancel()
     _ = ent.release()
     defaults.set(value, forKey: "honda.allowTap")
-    update()
-  }
-
-  func setThreshold(_ ms: Int) {
-    ent.thresholdMS = min(3000, max(300, ms))
-    defaults.set(ent.thresholdMS, forKey: "honda.threshold")
     update()
   }
 

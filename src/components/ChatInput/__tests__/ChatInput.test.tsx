@@ -1123,9 +1123,19 @@ describe('voice mode button', () => {
       .spyOn(hondaBTU, 'onVoiceRequest')
       .mockReturnValue(unsubscribe);
     const {getByPlaceholderText} = renderInput();
+    runInAction(() => {
+      modelStore.appState = 'background';
+    });
+    listen.mock.calls[0][0]();
+    expect(onVoicePress).not.toHaveBeenCalled();
+    runInAction(() => {
+      modelStore.appState = 'active';
+    });
     listen.mock.calls[0][0]();
     expect(onVoicePress).toHaveBeenCalledTimes(1);
     expect(onVoicePress).toHaveBeenCalledWith(expect.any(Function));
+    listen.mock.calls[0][0](true);
+    expect(onVoicePress).toHaveBeenLastCalledWith(expect.any(Function), true);
     fireEvent.changeText(
       getByPlaceholderText(l10n.en.components.chatInput.inputPlaceholder),
       'draft',

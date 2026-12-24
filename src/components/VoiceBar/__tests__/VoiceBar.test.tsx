@@ -14,6 +14,12 @@ import {voiceModeStore} from '../../../store';
 import {VoiceModeControlsContext} from '../../VoiceModeView';
 import {VoiceBar} from '../VoiceBar';
 
+// The voice UI exercises the supplied session without fetching device presets.
+jest.mock('../../../services/deviceRules/rules', () => ({
+  ...jest.requireActual('../../../services/deviceRules/rules'),
+  fetchRules: async () => null,
+}));
+
 const strings = l10n.en.voiceMode;
 const controls = {tapCloud: jest.fn(), toggleMute: jest.fn(), end: jest.fn()};
 
@@ -31,6 +37,17 @@ describe('VoiceBar', () => {
       voiceModeStore.phase = 'speaking';
       voiceModeStore.presentation = 'bar';
     });
+  });
+
+  it('shows standby only once ride audio starts arriving', async () => {
+    voiceModeStore.setPhase('listening');
+    voiceModeStore.setRide('warming');
+    const {getByText} = renderBar();
+    expect(getByText('Starting ride voice')).toBeTruthy();
+    await act(async () => voiceModeStore.setRide('waiting'));
+    expect(getByText('ENT ready')).toBeTruthy();
+    await act(async () => voiceModeStore.setRide('command'));
+    expect(getByText(strings.listeningTitle)).toBeTruthy();
   });
 
   it('shows the status, the swipe hint and a mini cloud', () => {

@@ -1,21 +1,25 @@
-# CB350RS handlebar controls on iOS
+# Honda CB350RS handlebar voice control on iOS
 
-## Pair and check the switches
+## Switches
 
-1. Park the bike, turn the ignition on and disconnect RoadSync. Open Chat and confirm the voice button works with your local model. End the voice session and leave the composer empty. There is no need to start dictation or continuous listening.
-2. In **OBD2 Scanner → Honda BTU**, enable **HONDA BTU F7EB**. Accept the iOS pairing prompt if shown. The BTU can store one SAB key. If it already has a key that NeuroTorq lacks, the app stops. Clearing the existing dash pairing will disconnect the previous client. Only do that if you intend to replace it.
-3. Wait for **Ready**. The app requests phone mode. If the dash is showing its own menus, use the bike's mode control to switch back to phone mode.
-4. Tap **Test voice**. This sends the same voice request as a detected hold, without any Bluetooth input. If Chat opens a setup screen, finish setup. End voice mode and return to the Honda panel.
-5. Leave **Also trigger on tap** off. Tap ENT once. Check for hex `04` and **ENT short** after half a second of silence. Wait two seconds, note the packet count, hold ENT for three seconds, then release. The panel keeps the last ten button packets with the time between arrivals. Note whether the count changes on press, during the hold or on release.
-   - If a hold opens voice, end the session and check for **ENT long**.
-   - If the count increases by one and the only packet is `04`, a hold looks identical to a tap. Enable **Also trigger on tap** to use a single ENT press for voice.
-   - If multiple packets arrive without a long gesture, save a screenshot of their timing. Gaps of 500 ms or more split the sequence. Lowering the hold threshold cannot join separate sequences.
-6. Connect the ELM adapter and confirm telemetry continues while using ENT. Cycle the ignition without switching the Honda toggle off. Verify that the Honda connection returns to **Ready** without another pairing. Repeat with the app backgrounded and inspect the state after returning.
+Use a **brief ENT tap**. This CB350RS sent `04` for a tap. Holding ENT appeared to disable the bike connection without sending a distinct hold event. Do not hold ENT to trigger NeuroTorq. Honda [documents long holds for mode changes](https://global.honda/en/voice-control-system/en-top/faq.html) on some RoadSync switches. The exact Back hold action on this bike is unverified. NeuroTorq registers only Select and leaves Back, Up and Down alone.
 
-The switch enables background BLE restoration and reconnect. Voice activation uses the same eligibility, model setup and microphone permissions as Chat. It needs the live Chat voice handler. A Bluetooth-only relaunch cannot start a new voice conversation by itself.
+## Connect while parked
 
-## Protocol assumptions to confirm on the bike
+1. Load a local chat model, check that voice mode works, then end the voice session. Leave the composer empty.
+2. Turn the ignition on and disconnect RoadSync. In **OBD2 Scanner → Honda BTU**, enable **HONDA BTU F7EB** and accept any iOS pairing prompt. If you already see **Ready**, keep the existing pairing. The BTU stores one SAB key. Only clear the pairing on the dash if you intend to replace its current client.
+3. Wait for **Ready** and enable **Voice on ENT tap**. A tap opens normal voice mode in the foreground. The panel shows the last ten button packets and time between arrivals. **Test voice** checks the same entry path without needing a tap.
 
-ScooterLink's PCX protocol notes and OpenSAB's GATT definitions match the Visteon 5801 capture for security, assignment, data, vehicle information and firmware update services. The capture provides characteristic prefixes only. The manager resolves a unique characteristic with the required properties under each expected service. It never writes to the firmware service or the three additional diagnostic services.
+## Use voice from the Home Screen
 
-The app registers only Select. The reference PCX sends one byte per event and repeats every 200–400 ms. NeuroTorq triggers on the first repeat at or after the threshold (600 ms by default). Another event or a gap of at least 500 ms ends the press. Rapid taps with no intervening event can look like a hold. If the CB350RS sends a different code or no repeats, record the observed button hex and timing before changing the mapping.
+1. With the bike connected and voice mode closed, tap **Start ride voice** on the Honda panel. This explicitly turns on the mic for the session. Wait in Chat until **ENT ready** appears. iOS should show microphone use.
+2. Go Home. Tap ENT briefly, pause about one second, then ask one question. Start speaking within eight seconds. Wait for the reply to finish before tapping again. Test two consecutive questions while parked.
+3. Return to Chat and close or mute voice mode to end the session. A bike disconnect, mode change away from phone mode or audio interruption also ends it. Restart ride voice in the foreground after reconnecting. A BLE reconnect by itself never arms the microphone.
+
+The microphone stays active during standby and replies. The app discards those audio chunks before speech detection or transcription. Only an ENT-triggered question enters normal chat processing. This costs battery. Ride voice uses CPU inference because [iOS restricts Metal in the background](https://developer.apple.com/documentation/metal/preparing-your-metal-app-to-run-in-the-background). A GPU model reloads on CPU and remains there until unloaded. Saved preferences are unchanged. The app cannot listen after termination.
+
+## Implementation notes
+
+ScooterLink and OpenSAB match the Visteon 5801 capture for security, assignment, data, vehicle information and firmware update services. The manager resolves each required characteristic by service, prefix and properties. Firmware and additional diagnostic services are untouched. Background BLE restoration runs independently of OBD polling.
+
+The iOS speech dependency patch keeps playback from replacing or deactivating the recording session while ride voice is active. The patch is applied by postinstall. Changes to native controls and audio code require an iOS rebuild.

@@ -373,6 +373,17 @@ describe('WhisperAsrEngine', () => {
       );
     };
 
+    it('replaces a warm context with CPU-only Whisper for ride voice', async () => {
+      const release = jest.fn().mockResolvedValue(undefined);
+      mockInitWhisper.mockResolvedValue({release});
+      await engine.preload('base');
+      await engine.preload('base', true);
+      expect(release).toHaveBeenCalledTimes(1);
+      expect(mockInitWhisper).toHaveBeenLastCalledWith(
+        expect.objectContaining({useGpu: false, useCoreMLIos: false}),
+      );
+    });
+
     it('preload loads the context that a later transcription reuses', async () => {
       markTierInstalled();
       mockInitWhisper.mockResolvedValue({

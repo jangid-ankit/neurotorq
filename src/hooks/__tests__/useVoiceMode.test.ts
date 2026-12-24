@@ -7,6 +7,7 @@ import DeviceInfo from 'react-native-device-info';
 import {onAudioInterruption} from '@pocketpalai/react-native-speech';
 import {check} from 'react-native-permissions';
 
+import {hondaBTU} from '../../native/hondaBTU';
 import {modelsList} from '../../../jest/fixtures/models';
 import {
   ASR_CHUNK_BYTES,
@@ -214,6 +215,74 @@ describe('useVoiceMode', () => {
       asrStore.downloadStates['large-turbo'] = 'not_installed';
       tts.currentVoice = {id: 'F1', name: 'F1', engine: 'supertonic'};
       tts.phononSupported = false;
+    });
+  });
+
+  describe('Honda ride voice', () => {
+    const button = jest.spyOn(hondaBTU, 'onVoiceRequest');
+    const state = jest.spyOn(hondaBTU, 'observe');
+    const session = jest.spyOn(hondaBTU, 'setRideActive');
+
+    beforeEach(() => {
+      button.mockReturnValue(jest.fn());
+      state.mockReturnValue(jest.fn());
+      session.mockImplementation(() => {});
+    });
+    afterAll(() => {
+      button.mockRestore();
+      state.mockRestore();
+      session.mockRestore();
+    });
+
+    it('keeps one mic through Home and replies, discarding audio outside ENT turns', async () => {
+      const {hook, engine, turns} = renderVoiceMode();
+      await act(async () =>
+        hook.result.current.requestEntry({...actions, ride: true}),
+      );
+      expect(engine.prepare).toHaveBeenCalledWith('base', true);
+      expect(modelStore.disableAutoRelease).toHaveBeenCalledWith('honda-voice');
+      expect(voiceModeStore.ride).toBe('warming');
+      speak(50, SILENT);
+      expect(voiceModeStore.ride).toBe('waiting');
+      setAppState('inactive');
+      setAppState('background');
+      const utterance = () => {
+        speak(800);
+        speak(900, SILENT);
+      };
+      utterance();
+      expect(turns).toHaveLength(0);
+      for (const count of [1, 2]) {
+        act(() => button.mock.calls[0][0]());
+        expect(voiceModeStore.ride).toBe('command');
+        utterance();
+        expect(turns).toHaveLength(count);
+        utterance();
+        await act(async () => turns[count - 1].finish('answered'));
+        expect(voiceModeStore.ride).toBe('waiting');
+        utterance();
+        expect(turns).toHaveLength(count);
+      }
+      expect(AudioRecord.start).toHaveBeenCalledTimes(1);
+      expect(AudioRecord.stop).not.toHaveBeenCalled();
+      act(() => state.mock.calls[0][0]({state: 'Connecting'} as any));
+      expect(AudioRecord.stop).toHaveBeenCalledTimes(1);
+      expect(session).toHaveBeenLastCalledWith(false);
+      expect(modelStore.enableAutoRelease).toHaveBeenCalledWith('honda-voice');
+      expect(voiceModeStore.ride).toBe('off');
+    });
+
+    it('ends on mute and ignores later button events', async () => {
+      const {hook} = renderVoiceMode();
+      await act(async () =>
+        hook.result.current.requestEntry({...actions, ride: true}),
+      );
+      speak(50, SILENT);
+      act(() => hook.result.current.toggleMute());
+      act(() => button.mock.calls[0][0]());
+      expect(voiceModeStore.phase).toBe('closed');
+      expect(voiceModeStore.ride).toBe('off');
+      expect(AudioRecord.stop).toHaveBeenCalledTimes(1);
     });
   });
 

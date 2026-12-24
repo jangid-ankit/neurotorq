@@ -29,6 +29,11 @@ export type VoicePresentation = 'full' | 'bar';
 export class VoiceModeStore {
   phase: VoicePhase = 'closed';
   micMuted = false;
+  ride: 'off' | 'warming' | 'waiting' | 'command' = 'off';
+
+  setRide(state: VoiceModeStore['ride']) {
+    this.ride = state;
+  }
   presentation: VoicePresentation = 'full';
   lastError: VoiceError | null = null;
   /** E2E builds only: forces the default entitlement either way. */

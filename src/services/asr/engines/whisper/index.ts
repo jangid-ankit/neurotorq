@@ -181,7 +181,10 @@ export class WhisperAsrEngine implements AsrEngine {
     }
   }
 
-  private ensureContext(tier: AsrTier): Promise<WhisperContext> {
+  private ensureContext(
+    tier: AsrTier,
+    cpuOnly = false,
+  ): Promise<WhisperContext> {
     if (this.context && this.loadedTier === tier) {
       return Promise.resolve(this.context);
     }
@@ -197,7 +200,8 @@ export class WhisperAsrEngine implements AsrEngine {
         filePath: this.getModelPath(tier),
         // CoreML sidecar is an optional accelerator; absence degrades to the
         // GGUF CPU path. Falling back to CPU never blocks transcription.
-        useCoreMLIos: Platform.OS === 'ios',
+        useCoreMLIos: Platform.OS === 'ios' && !cpuOnly,
+        ...(cpuOnly && {useGpu: false}),
       });
       if (generation !== this.generation) {
         await context.release().catch(() => {});
@@ -220,8 +224,11 @@ export class WhisperAsrEngine implements AsrEngine {
   }
 
   /** Loads the `tier` context ahead of the first transcription. */
-  async preload(tier: AsrTier): Promise<void> {
-    await this.ensureContext(tier);
+  async preload(tier: AsrTier, cpuOnly = false): Promise<void> {
+    if (cpuOnly) {
+      await this.release();
+    }
+    await this.ensureContext(tier, cpuOnly);
   }
 
   async transcribe(

@@ -6,15 +6,15 @@ import {HondaPanel} from '../HondaPanel';
 
 jest.mock('../../../native/hondaBTU', () => ({
   hondaBTU: {
+    rideSupported: true,
     observe: jest.fn(),
     setEnabled: jest.fn(),
     setAllowTap: jest.fn(),
     testVoice: jest.fn(),
-    setThreshold: jest.fn(),
   },
 }));
 
-it('shows the native snapshot and forwards switch and threshold changes', () => {
+it('shows the native snapshot and forwards switch and ride requests', () => {
   const unsubscribe = jest.fn();
   jest.mocked(hondaBTU.observe).mockImplementation(receive => {
     receive({
@@ -22,9 +22,8 @@ it('shows the native snapshot and forwards switch and threshold changes', () => 
       device: 'HONDA BTU F7EB',
       state: 'Ready',
       packet: '04',
-      gesture: 'ENT long',
-      threshold: 600,
-      allowTap: false,
+      gesture: 'ENT short',
+      allowTap: true,
       count: 2,
       recent: ['#2   04   +700 ms', '#1   04   first'],
     });
@@ -33,9 +32,9 @@ it('shows the native snapshot and forwards switch and threshold changes', () => 
   const {getByText, getByLabelText, unmount} = render(<HondaPanel />);
   expect(getByText('Ready')).toBeTruthy();
   expect(getByText(/hex.*04/)).toBeTruthy();
-  expect(getByText(/ENT long/)).toBeTruthy();
-  fireEvent.press(getByText('+ 100'));
-  expect(hondaBTU.setThreshold).toHaveBeenCalledWith(700);
+  expect(getByText(/ENT short/)).toBeTruthy();
+  fireEvent.press(getByText('Start ride voice'));
+  expect(hondaBTU.testVoice).toHaveBeenCalledWith(true);
   fireEvent(
     getByLabelText('Connect Honda handlebar switches'),
     'valueChange',
@@ -43,7 +42,7 @@ it('shows the native snapshot and forwards switch and threshold changes', () => 
   );
   expect(hondaBTU.setEnabled).toHaveBeenCalledWith(false);
   expect(getByText(/700 ms/)).toBeTruthy();
-  fireEvent(getByLabelText('Also trigger on tap'), 'valueChange', true);
+  fireEvent(getByLabelText('Voice on ENT tap'), 'valueChange', true);
   expect(hondaBTU.setAllowTap).toHaveBeenCalledWith(true);
   fireEvent.press(getByText('Test voice'));
   expect(getByText(/Chat is not listening/)).toBeTruthy();

@@ -6,7 +6,6 @@ export type HondaState = {
   state: string;
   packet: string;
   gesture: string;
-  threshold: number;
   allowTap: boolean;
   count: number;
   recent: string[];
@@ -17,16 +16,23 @@ const emitter = nativeModule ? new NativeEventEmitter(nativeModule) : null;
 
 export const hondaBTU = {
   supported: Boolean(emitter),
+  rideSupported: Boolean(
+    nativeModule?.startRideVoice && nativeModule?.setRideActive,
+  ),
   setEnabled: (enabled: boolean) => nativeModule.setEnabled(enabled),
   setAllowTap: (enabled: boolean) => nativeModule.setAllowTap(enabled),
-  testVoice() {
+  setRideActive: (active: boolean) => nativeModule.setRideActive(active),
+  testVoice(ride = false) {
     if (!emitter?.listenerCount('hondaVoice')) {
       return false;
     }
-    nativeModule.testVoice();
+    if (ride) {
+      nativeModule.startRideVoice();
+    } else {
+      nativeModule.testVoice();
+    }
     return true;
   },
-  setThreshold: (ms: number) => nativeModule.setThreshold(ms),
   observe(handler: (state: HondaState) => void) {
     const sub = emitter?.addListener('hondaState', event =>
       handler(event as HondaState),
@@ -36,8 +42,10 @@ export const hondaBTU = {
     }
     return () => sub?.remove();
   },
-  onVoiceRequest(handler: () => void) {
-    const sub = emitter?.addListener('hondaVoice', handler);
+  onVoiceRequest(handler: (ride?: boolean) => void) {
+    const sub = emitter?.addListener('hondaVoice', event =>
+      handler((event as {ride?: boolean} | null)?.ride),
+    );
     return () => sub?.remove();
   },
 };

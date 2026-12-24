@@ -40,7 +40,7 @@ export interface VoiceTurn {
 export interface VoiceEngine {
   readonly id: 'cascade';
   /** Makes the speech models resident for the session; turns use `tier`. */
-  prepare(tier: AsrTier): Promise<void>;
+  prepare(tier: AsrTier, cpuOnly?: boolean): Promise<void>;
   /** Frees them; resolves once any in-flight decode has stopped. */
   release(): Promise<void>;
   runTurn(

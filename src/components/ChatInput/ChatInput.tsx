@@ -101,7 +101,7 @@ export interface ChatInputTopLevelProps {
    * Opens voice mode; the empty composer then shows the voice button.
    * `focusInput` puts the cursor back in this composer.
    */
-  onVoicePress?: (focusInput: () => void) => void;
+  onVoicePress?: (focusInput: () => void, ride?: boolean) => void;
   /** Whether the model supports graded reasoning effort (axis 2) */
   supportsEffort?: boolean;
   /** The graded effort value set, e.g. ['low','medium','high'] */
@@ -461,11 +461,19 @@ export const ChatInput = observer(
       if (!isVoiceModeButtonVisible || !onVoicePress) {
         return;
       }
-      return hondaBTU.onVoiceRequest(() => {
+      return hondaBTU.onVoiceRequest(ride => {
+        // iOS needs the capture session to have started in the foreground.
+        if (modelStore.appState !== 'active') {
+          return;
+        }
         if (navigation && !navigation.isFocused()) {
           navigation.dispatch(CommonActions.navigate(ROUTES.CHAT));
         }
-        onVoicePress(focusInput);
+        if (ride) {
+          onVoicePress(focusInput, true);
+        } else {
+          onVoicePress(focusInput);
+        }
       });
     }, [isVoiceModeButtonVisible, navigation, onVoicePress, focusInput]);
 

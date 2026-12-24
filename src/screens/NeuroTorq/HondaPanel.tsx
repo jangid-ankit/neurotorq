@@ -11,7 +11,7 @@ export function HondaPanel() {
   if (!info) {
     return null;
   }
-  if (!info.recent) {
+  if (!info.recent || !hondaBTU.rideSupported) {
     return (
       <Text style={styles.hint}>
         Rebuild the iOS app for the updated Honda controls.
@@ -30,26 +30,13 @@ export function HondaPanel() {
       </View>
       <Text style={styles.state}>{info.state}</Text>
       <Text style={styles.hint}>
-        Leave voice mode off and Chat empty. Hold ENT in phone mode to start
-        voice. If a hold sends only one 04, enable tap control below.
+        Tap ENT briefly. Holding ENT can change the bike’s Bluetooth mode. Back
+        and the arrow keys stay under dash control.
       </Text>
       <View style={styles.row}>
-        <Button
-          title="− 100"
-          disabled={info.threshold <= 300}
-          onPress={() => hondaBTU.setThreshold(info.threshold - 100)}
-        />
-        <Text style={styles.value}>Hold ≥ {info.threshold} ms</Text>
-        <Button
-          title="+ 100"
-          disabled={info.threshold >= 3000}
-          onPress={() => hondaBTU.setThreshold(info.threshold + 100)}
-        />
-      </View>
-      <View style={styles.row}>
-        <Text style={styles.label}>Also trigger on tap</Text>
+        <Text style={styles.label}>Voice on ENT tap</Text>
         <Switch
-          accessibilityLabel="Also trigger on tap"
+          accessibilityLabel="Voice on ENT tap"
           value={info.allowTap}
           onValueChange={hondaBTU.setAllowTap}
         />
@@ -61,6 +48,22 @@ export function HondaPanel() {
             hondaBTU.testVoice()
               ? 'Voice request sent to Chat.'
               : 'Chat is not listening for ENT. Load a model, clear the composer and check that the voice mode button is visible.',
+          )
+        }
+      />
+      <Text style={styles.hint}>
+        Ride voice keeps the microphone on in the background. Audio is discarded
+        until you tap ENT for one question. Wait for “ENT ready” before going
+        Home. Close voice mode to stop. Uses CPU and more battery.
+      </Text>
+      <Button
+        title="Start ride voice"
+        disabled={!info.allowTap || info.state !== 'Ready'}
+        onPress={() =>
+          setVoiceHint(
+            hondaBTU.testVoice(true)
+              ? 'Starting ride voice in Chat…'
+              : 'Load a local model and clear the Chat composer first.',
           )
         }
       />

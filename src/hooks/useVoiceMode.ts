@@ -52,6 +52,7 @@ import {
   voiceModeStore,
 } from '../store';
 import type {VoiceError, VoicePhase} from '../store';
+import {hondaBTU} from '../native/hondaBTU';
 import {acquireKeepAwake} from '../utils/keepAwake';
 import {ModelOrigin} from '../utils/types';
 import {startVoiceTrace, vtrace} from '../utils/voiceTrace';
@@ -64,6 +65,7 @@ export type VoiceModeSheet =
 
 /** What the chat hands voice mode for the ways out of entry. */
 export interface VoiceEntryActions {
+  ride?: boolean;
   openModelPicker: () => void;
   focusInput: () => void;
 }
@@ -133,6 +135,8 @@ class VoiceModeController {
   private micWatchdog: ReturnType<typeof setTimeout> | null = null;
   private micRetried = false;
   private pausedByInterruption = false;
+  private releaseRide: (() => void) | null = null;
+  private commandDeadline = 0;
   private actions: VoiceEntryActions = {
     openModelPicker: noop,
     focusInput: noop,
@@ -208,6 +212,27 @@ class VoiceModeController {
     await this.exiting;
     if (this.entryBlocked()) {
       return;
+    }
+    if (this.actions.ride) {
+      const model = modelStore.activeModel;
+      if (!model || !modelStore.context || modelStore.isStreaming) {
+        warn(
+          'Load a local model and finish the current reply before starting ride voice.',
+        );
+        return;
+      }
+      if (modelStore.context.gpu) {
+        try {
+          const context = await modelStore.initContext(model, undefined, true);
+          if (!context || context.gpu) {
+            warn('Ride voice needs a CPU model.');
+            return;
+          }
+        } catch {
+          warn('Could not load the model on CPU for ride voice.');
+          return;
+        }
+      }
     }
     const voice = ttsStore.currentVoice;
     if (!isVoiceModeVoice(voice) || !(await hasVoiceFile(voice))) {
@@ -290,6 +315,16 @@ class VoiceModeController {
     if (this.open || this.disposed) {
       return;
     }
+    if (
+      this.actions.ride &&
+      (!this.focused ||
+        modelStore.appState !== 'active' ||
+        !modelStore.context ||
+        modelStore.context.gpu)
+    ) {
+      warn('Start ride voice in the foreground with a local CPU model.');
+      return;
+    }
     this.showSheet(null);
     this.open = true;
     const session = ++this.session;
@@ -302,7 +337,12 @@ class VoiceModeController {
     this.setPhase('starting', 'enter');
     voiceModeStore.setPresentation('full');
     try {
-      await withStartTimeout(this.engine.prepare(tier));
+      if (this.actions.ride) {
+        this.beginRide(session);
+        await withStartTimeout(this.engine.prepare(tier, true));
+      } else {
+        await withStartTimeout(this.engine.prepare(tier));
+      }
     } catch (err) {
       console.warn('[voiceMode] prepare failed:', err);
       if (session === this.session) {
@@ -316,6 +356,38 @@ class VoiceModeController {
     }
     this.setPhase('listening', 'ready');
     this.startCapture(session);
+  }
+
+  private beginRide(session: number) {
+    const reason = 'honda-voice';
+    modelStore.disableAutoRelease(reason);
+    voiceModeStore.disableAutoRelease(reason);
+    voiceModeStore.setRide('warming');
+    hondaBTU.setRideActive(true);
+    const offButton = hondaBTU.onVoiceRequest(() => {
+      if (this.isListening(session) && voiceModeStore.ride === 'waiting') {
+        this.endpointer.reset();
+        voiceModeStore.setLastError(null);
+        this.commandDeadline = Date.now() + 8000;
+        voiceModeStore.setRide('command');
+      }
+    });
+    const offState = hondaBTU.observe(info => {
+      if (
+        this.session === session &&
+        (!info.allowTap || info.state !== 'Ready')
+      ) {
+        this.exit('bike_disconnected');
+      }
+    });
+    this.releaseRide = () => {
+      offState();
+      offButton();
+      hondaBTU.setRideActive(false);
+      modelStore.enableAutoRelease(reason);
+      voiceModeStore.enableAutoRelease(reason);
+      voiceModeStore.setRide('off');
+    };
   }
 
   /** The chat screen is mounted: sessions may start. */
@@ -339,6 +411,8 @@ class VoiceModeController {
     this.pausedByInterruption = false;
     this.setPhase('closed', reason);
     this.stopCapture();
+    this.releaseRide?.();
+    this.releaseRide = null;
     const turn = this.turn;
     this.turn = null;
     this.exiting = (async () => {
@@ -384,6 +458,10 @@ class VoiceModeController {
   }
 
   toggleMute(): void {
+    if (this.releaseRide) {
+      this.exit('ride_mute');
+      return;
+    }
     const muted = !voiceModeStore.micMuted;
     voiceModeStore.setMicMuted(muted);
     this.pausedByInterruption = false;
@@ -403,6 +481,12 @@ class VoiceModeController {
     next: AppStateStatus,
   ): void {
     if (!this.open) {
+      return;
+    }
+    if (this.releaseRide) {
+      if (next === 'background' && voiceModeStore.ride === 'warming') {
+        this.exit('ride_not_ready');
+      }
       return;
     }
     if (next === 'background') {
@@ -434,6 +518,12 @@ class VoiceModeController {
   onAudioInterruption({type}: AudioInterruptionProps): void {
     vtrace('audio.int', {type, open: this.open, phase: voiceModeStore.phase});
     if (!this.open) {
+      return;
+    }
+    if (this.releaseRide) {
+      if (type === 'began') {
+        this.exit('ride_interrupted');
+      }
       return;
     }
     if (type === 'began') {
@@ -547,6 +637,24 @@ class VoiceModeController {
         }
         this.clearMicWatchdog();
         this.micRetried = false;
+        if (this.releaseRide) {
+          // Keep the foreground audio queue running. Drop standby and reply
+          // audio before decoding, buffering or handing it to Whisper.
+          if (voiceModeStore.ride === 'warming') {
+            voiceModeStore.setRide('waiting');
+          }
+          if (!this.isListening(session) || voiceModeStore.ride !== 'command') {
+            return;
+          }
+          if (
+            Date.now() >= this.commandDeadline &&
+            !this.endpointer.hasSpeech
+          ) {
+            this.endpointer.reset();
+            voiceModeStore.setRide('waiting');
+            return;
+          }
+        }
         if (this.endpointer.push(toByteArray(chunk)) === 'endpoint') {
           this.endUtterance(session, 'auto');
         }
@@ -596,7 +704,11 @@ class VoiceModeController {
   private endUtterance(session: number, by: 'auto' | 'tap'): void {
     vtrace('utt.end', {by, voicedMs: this.endpointer.voicedMs});
     const utterance = this.endpointer.take();
-    this.stopCapture();
+    if (this.releaseRide) {
+      voiceModeStore.setRide('waiting');
+    } else {
+      this.stopCapture();
+    }
     this.setPhase('transcribing', by);
     const current = () => session === this.session;
     const turn = this.engine.runTurn(utterance, this.turnPort, {
@@ -618,7 +730,9 @@ class VoiceModeController {
         if (error) {
           voiceModeStore.setLastError(error);
         }
-        this.startCapture(session);
+        if (!this.releaseRide) {
+          this.startCapture(session);
+        }
       });
   }
 }

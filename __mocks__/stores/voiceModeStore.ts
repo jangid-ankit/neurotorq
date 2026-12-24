@@ -23,6 +23,11 @@ type VoiceError = 'transcribe_failed' | 'reply_failed' | 'speech_failed';
 class MockVoiceModeStore {
   phase: VoicePhase = 'closed';
   micMuted = false;
+  ride: 'off' | 'warming' | 'waiting' | 'command' = 'off';
+
+  setRide(state: MockVoiceModeStore['ride']) {
+    this.ride = state;
+  }
   presentation: 'full' | 'bar' = 'full';
   lastError: VoiceError | null = null;
   unlockOverride: boolean | null = null;
@@ -140,6 +145,7 @@ class MockVoiceModeStore {
   reset() {
     runInAction(() => {
       this.phase = 'closed';
+      this.ride = 'off';
       this.micMuted = false;
       this.presentation = 'full';
       this.lastError = null;
