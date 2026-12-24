@@ -9,5 +9,4 @@ export * from './TTSStore';
 export * from './ASRStore';
 export * from './SearchProviderStore';
 export * from './VoiceModeStore';
-export * from './LocalApiServerStore';
 export {telemetryStore} from '../telemetry/TelemetryStore';

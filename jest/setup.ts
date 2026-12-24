@@ -66,7 +66,6 @@ import {
   mockVoiceModeStore,
 } from '../__mocks__/stores/voiceModeStore';
 import {mockSearchProviderStore} from '../__mocks__/stores/searchProviderStore';
-import {mockLocalApiServerStore} from '../__mocks__/stores/localApiServerStore';
 
 jest.mock('@react-native-clipboard/clipboard', () => mockClipboard);
 
@@ -123,9 +122,6 @@ jest.mock('react-native-safe-area-context', () => {
 
 jest.mock('../src/store', () => {
   const {UIStore} = require('../__mocks__/stores/uiStore');
-  const {
-    isValidLocalApiPort,
-  } = require('../__mocks__/stores/localApiServerStore');
   return {
     modelStore: mockModelStore,
     telemetryStore: {
@@ -147,8 +143,6 @@ jest.mock('../src/store', () => {
     voiceModeStore: mockVoiceModeStore,
     voiceEntitlement: mockVoiceEntitlement,
     searchProviderStore: mockSearchProviderStore,
-    localApiServerStore: mockLocalApiServerStore,
-    isValidLocalApiPort,
     defaultCompletionSettings: mockDefaultCompletionSettings,
     NEW_SESSION_TITLE: 'New Session',
   };
@@ -247,7 +241,6 @@ jest.mock('react-native-share', () => ({
 }));
 
 jest.mock('react-native-image-picker');
-jest.mock('react-native-vision-camera');
 
 // The shipped mock drops every config prop; the jest.fn spy keeps them assertable.
 jest.mock('react-native-enriched-markdown', () => {

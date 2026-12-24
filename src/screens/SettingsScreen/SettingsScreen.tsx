@@ -46,8 +46,6 @@ import {
   SearchProviderKeySheet,
   InputSlider,
 } from '../../components';
-import {LocalApiServerCard} from './LocalApiServerCard';
-
 import {useTheme} from '../../hooks';
 
 import {createStyles} from './styles';
@@ -1724,8 +1722,6 @@ export const SettingsScreen: React.FC = observer(() => {
               </Card.Content>
             </Card>
           )}
-
-          <LocalApiServerCard />
 
           {/* Export Options */}
           <Card elevation={0} style={styles.card}>

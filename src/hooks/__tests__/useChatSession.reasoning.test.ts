@@ -7,12 +7,11 @@ import {
   mockDefaultCompletionParams,
   mockLlamaContextParams,
   modelsList,
-  remoteModel,
 } from '../../../jest/fixtures/models';
 
 import {useChatSession} from '../useChatSession';
 
-import {chatSessionStore, modelStore, palStore, serverStore} from '../../store';
+import {chatSessionStore, modelStore, palStore} from '../../store';
 import {REASONING_BUDGET_MESSAGE} from '../../utils/reasoningBudget';
 
 const mockAssistant = {id: 'assistant-1'};
@@ -57,7 +56,6 @@ beforeEach(() => {
       await modelStore.context?.stopCompletion();
     }),
   } as any;
-  serverStore.remoteReasoning = {};
 });
 
 jest
@@ -238,7 +236,6 @@ describe('useChatSession reasoning budget', () => {
 
   afterEach(() => {
     loadWindow(undefined);
-    serverStore.remoteCaps = {};
   });
 
   it('sends half the loaded window and the wrap-up message with thinking on', async () => {
@@ -332,17 +329,6 @@ describe('useChatSession reasoning budget', () => {
     setSettings({enable_thinking: true});
     useLocalModel();
     loadWindow(undefined);
-    const captured = captureCompletionParams();
-    await send();
-    expectNoBudget(captured.current);
-  });
-
-  it('sends no reasoning budget to a remote model, even with a known window', async () => {
-    setSettings({enable_thinking: true});
-    modelStore.models = [remoteModel] as any;
-    modelStore.activeModelId = remoteModel.id;
-    serverStore.remoteCaps = {[remoteModel.id]: {contextLength: 4096}};
-    expect(modelStore.activeModelCaps.effectiveContextLength).toBe(4096);
     const captured = captureCompletionParams();
     await send();
     expectNoBudget(captured.current);

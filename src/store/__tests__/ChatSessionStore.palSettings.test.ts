@@ -3,7 +3,6 @@ import {palStore} from '../PalStore';
 import {defaultCompletionSettings} from '../ChatSessionStore';
 import {CompletionParams} from '../../utils/completionTypes';
 import type {Pal} from '../PalStore';
-import {bodyExtras} from '../../api/servers';
 
 describe('ChatSessionStore - Pal Settings', () => {
   beforeEach(() => {
@@ -255,39 +254,6 @@ describe('ChatSessionStore - Pal Settings', () => {
 
       expect(result.enable_thinking).toBe(true);
       expect(result.reasoning).toEqual({enabled: true});
-    });
-
-    it('no-session OFF override carrier yields per-serverType OFF payload', async () => {
-      // The whole point of carrying the override on `reasoning`: a brand-new
-      // remote chat opened with thinking OFF must produce a real OFF wire
-      // payload, not an empty object.
-      palStore.pals.push(makeThinkingPal('palRemote', true));
-      chatSessionStore.newChatPalId = 'palRemote';
-      chatSessionStore.newChatThinkingOverride = false;
-
-      const result = await chatSessionStore.resolveCompletionSettings(
-        undefined,
-        'palRemote',
-      );
-
-      expect(result.reasoning?.enabled).toBe(false);
-      expect(
-        bodyExtras('llama.cpp', {
-          samplers: {},
-          reasoning: result.reasoning,
-        }),
-      ).toEqual({
-        reasoning_format: 'auto',
-        chat_template_kwargs: {enable_thinking: false},
-      });
-      expect(
-        bodyExtras('Ollama', {
-          samplers: {},
-          reasoning: result.reasoning,
-        }),
-      ).toEqual({
-        reasoning_effort: 'none',
-      });
     });
 
     it('override is ignored on session-branch resolution (settingsSource pal)', async () => {

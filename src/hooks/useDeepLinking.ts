@@ -9,14 +9,12 @@ import {useEffect, useCallback} from 'react';
 import {Alert, Linking} from 'react-native';
 import {useNavigation} from '@react-navigation/native';
 import {deepLinkService, DeepLinkParams} from '../services/DeepLinkService';
-import {isHubLink, parseHubRunURL} from '../services/hubRunLink';
-import {chatSessionStore, palStore, deepLinkStore, uiStore} from '../store';
+import {chatSessionStore, palStore, deepLinkStore} from '../store';
 import {ROUTES} from '../utils/navigationConstants';
 import {
   isBenchmarkRunnerUrl,
   parseBenchmarkAutostart,
 } from '../__automation__/benchmarkRoute';
-import {isPlusFeatureUrl} from '../__automation__/plusFeatureRoute';
 
 /**
  * Hook for handling deep link navigation
@@ -67,23 +65,6 @@ export const useDeepLinking = () => {
     [navigation],
   );
 
-  // Validates a raw hub/run URL and, if valid, parks it for the sheet host to
-  // present. Shared by the iOS native-emitter and Android prod Linking paths.
-  // An invalid link surfaces a message and writes nothing (validation precedes
-  // side effects).
-  const handleHubRunLink = useCallback((url: string) => {
-    const request = parseHubRunURL(url);
-    if (!request) {
-      Alert.alert(
-        uiStore.l10n.models.hubRun.invalidLinkTitle,
-        uiStore.l10n.models.hubRun.invalidLinkMessage,
-        [{text: uiStore.l10n.common.ok}],
-      );
-      return;
-    }
-    deepLinkStore.setPendingHubRun(request);
-  }, []);
-
   const handleDeepLink = useCallback(
     async (params: DeepLinkParams) => {
       console.log('Handling deep link:', params);
@@ -106,15 +87,8 @@ export const useDeepLinking = () => {
           await handleChatDeepLink(palId, palName, message);
         }
       }
-
-      // Handle hub/run download deep links (iOS native-emitter path). Only the
-      // exact hub/run route is handled; unknown hub paths are ignored silently,
-      // matching the prod Linking path.
-      if (isHubLink(params.url)) {
-        handleHubRunLink(params.url);
-      }
     },
-    [handleChatDeepLink, handleHubRunLink, navigation],
+    [handleChatDeepLink, navigation],
   );
 
   // E2E-only routing for the benchmark runner and the Plus test feature.
@@ -143,8 +117,6 @@ export const useDeepLinking = () => {
         (navigation as any).navigate(ROUTES.BENCHMARK_RUNNER, {
           autostart: parseBenchmarkAutostart(url),
         });
-      } else if (isPlusFeatureUrl(url)) {
-        (navigation as any).navigate(ROUTES.PLUS_TEST_FEATURE);
       }
     };
     Linking.getInitialURL()
@@ -181,55 +153,6 @@ export const useDeepLinking = () => {
       deepLinkService.cleanup();
     };
   }, [handleDeepLink]);
-
-  // Prod, always-on delivery for the hub/run route. iOS arrives via the native
-  // emitter above; Android prod has no native deep-link bridge, so this RN
-  // Linking path (cold getInitialURL + warm 'url' event) is the only delivery.
-  // Gated by isHubLink so non-hub URLs (chat, e2e/benchmark, memory) and unknown
-  // hub paths are ignored silently — only the exact hub/run route reaches
-  // handleHubRunLink, matching the native emitter path. A malformed hub/run
-  // payload still alerts.
-  useEffect(() => {
-    Linking.getInitialURL()
-      .then(url => {
-        if (url && isHubLink(url)) {
-          handleHubRunLink(url);
-        }
-      })
-      .catch(() => {
-        // getInitialURL rejects on some surfaces; the warm listener still runs.
-      });
-
-    // addEventListener is at the RN native bridge edge; contain a synchronous
-    // throw so it can't tear down the rest of the hook's lifecycle.
-    let sub: {remove: () => void} | null = null;
-    try {
-      sub = Linking.addEventListener('url', ({url}) => {
-        if (url && isHubLink(url)) {
-          handleHubRunLink(url);
-        }
-      });
-    } catch {
-      sub = null;
-    }
-
-    return () => {
-      sub?.remove();
-    };
-  }, [handleHubRunLink]);
-};
-
-/**
- * Hook for the hub/run landing-sheet host. Reads the parked request and clears
- * it once the sheet is dismissed (single-writer clear / consumed-once).
- */
-export const useHubRunSheet = () => {
-  return {
-    pendingHubRun: deepLinkStore.pendingHubRun,
-    clearPendingHubRun: () => {
-      deepLinkStore.clearPendingHubRun();
-    },
-  };
 };
 
 /**

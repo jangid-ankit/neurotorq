@@ -23,7 +23,6 @@
 import type {DeepLinkParams} from '../services/DeepLinkService';
 import {ROUTES} from '../utils/navigationConstants';
 import {isBenchmarkRunnerUrl, parseBenchmarkAutostart} from './benchmarkRoute';
-import {isPlusFeatureUrl} from './plusFeatureRoute';
 
 interface NavigationLike {
   navigate: (route: string, params?: Record<string, unknown>) => void;
@@ -63,11 +62,6 @@ export async function dispatchAutomationDeepLink(
     await runVoiceCommand(params.queryParams.cmd);
     return true;
   }
-  if (params.host === 'iap' && params.queryParams?.cmd) {
-    const {fakeStore} = require('./fakeStore');
-    await fakeStore.run(params.queryParams.cmd);
-    return true;
-  }
   // pocketpal://e2e/benchmark — bench host. Match against the raw URL via
   // the shared helper so both deep-link sites (this dispatcher and the
   // useDeepLinking cold/warm-launch effect) accept the exact same shape.
@@ -78,10 +72,6 @@ export async function dispatchAutomationDeepLink(
     navigation?.navigate(ROUTES.BENCHMARK_RUNNER, {
       autostart: parseBenchmarkAutostart(params.url),
     });
-    return true;
-  }
-  if (isPlusFeatureUrl(params.url)) {
-    navigation?.navigate(ROUTES.PLUS_TEST_FEATURE);
     return true;
   }
   return false;

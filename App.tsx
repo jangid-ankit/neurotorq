@@ -38,13 +38,10 @@ import {
   AppWithMigration,
   TTSSetupSheet,
   DownloadOverlay,
-  HubRunSheetHost,
 } from './src/components';
 import {
   AutomationBridge,
   BenchmarkRunnerScreen,
-  PlusTestFeatureScreen,
-  plusShipOverride,
 } from './src/__automation__';
 import {
   ChatScreen,
@@ -62,10 +59,6 @@ import {NeuroTorqScannerTab} from './src/screens/NeuroTorq/NeuroTorqScannerTab';
 
 // Check if app is in debug mode
 const isDebugMode = __DEV__;
-
-if (__E2E__) {
-  plusShipOverride.restore();
-}
 
 const Drawer = createDrawerNavigator();
 
@@ -234,25 +227,11 @@ const App = observer(() => {
                               }}
                             />
                           )}
-                          {__E2E__ && (
-                            <Drawer.Screen
-                              name={ROUTES.PLUS_TEST_FEATURE}
-                              component={gestureHandlerRootHOC(
-                                PlusTestFeatureScreen,
-                              )}
-                              options={{
-                                headerStyle: styles.headerWithoutDivider,
-                                title: 'Plus Test Feature',
-                                drawerItemStyle: {display: 'none'},
-                              }}
-                            />
-                          )}
                         </Drawer.Navigator>
                       }
                     />
                     <TTSSetupSheet />
                     <DownloadOverlay />
-                    <HubRunSheetHost />
                 </BottomSheetModalProvider>
               </NavigationContainer>
             </L10nContext.Provider>

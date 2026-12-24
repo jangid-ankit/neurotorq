@@ -7,11 +7,9 @@ import {modelsList} from '../../../../jest/fixtures/models';
 import {
   asrStore,
   modelStore,
-  purchaseStore,
   voiceEntitlement,
   voiceModeStore,
 } from '../../../store';
-import {isPlusUnlocked} from '../../../services/plus/gate';
 
 import {ChatScreen} from '../ChatScreen';
 
@@ -94,81 +92,8 @@ describe('ChatScreen voice mode entry', () => {
     expect(mockSheetsShown).toEqual([]);
   });
 
-  describe('when locked', () => {
-    const openPaywall = () =>
-      (voiceEntitlement as any).defaultSource.openPaywall as jest.Mock;
-    const tapLocked = async () => {
-      voiceModeStore.setUnlockOverride(false);
-      runInAction(() => {
-        modelStore.models = modelsList as any;
-        modelStore.activeModelId = modelsList[0].id;
-      });
-      const screen = renderScreen();
-      await act(async () => {
-        fireEvent.press(screen.getByTestId('voice-mode-button'));
-      });
-      return screen;
-    };
-
-    beforeEach(() => {
-      openPaywall().mockClear();
-      (TextInput.prototype.focus as jest.Mock).mockClear();
-    });
-
-    it('shows the teaser over a hidden chat, not the paywall, every time', async () => {
-      const {getByTestId, queryByTestId} = await tapLocked();
-
-      expect(getByTestId('voice-teaser')).toBeTruthy();
-      expect(queryByTestId('chat-input')).toBeNull();
-      expect(openPaywall()).not.toHaveBeenCalled();
-      expect(voiceModeStore.phase).toBe('closed');
-      expect(pickerOpen()).toBe(false);
-
-      fireEvent.press(getByTestId('voice-teaser-close'));
-      expect(queryByTestId('voice-teaser')).toBeNull();
-      await act(async () => {
-        fireEvent.press(getByTestId('voice-mode-button'));
-      });
-      expect(getByTestId('voice-teaser')).toBeTruthy();
-    });
-
-    it('Get Plus closes the teaser and opens the paywall once', async () => {
-      const {getByTestId, queryByTestId} = await tapLocked();
-
-      fireEvent.press(getByTestId('voice-teaser-get-plus'));
-
-      expect(queryByTestId('voice-teaser')).toBeNull();
-      expect(openPaywall()).toHaveBeenCalledTimes(1);
-      expect(voiceModeStore.phase).toBe('closed');
-    });
-
-    it('Keep typing closes the teaser and focuses the composer', async () => {
-      const {getByTestId, queryByTestId} = await tapLocked();
-
-      fireEvent.press(getByTestId('voice-teaser-keep-typing'));
-
-      expect(queryByTestId('voice-teaser')).toBeNull();
-      await waitFor(() =>
-        expect(TextInput.prototype.focus).toHaveBeenCalledTimes(1),
-      );
-      expect(openPaywall()).not.toHaveBeenCalled();
-    });
-
-    it('the close button returns to the chat without focusing it', async () => {
-      const {getByTestId, queryByTestId} = await tapLocked();
-
-      fireEvent.press(getByTestId('voice-teaser-close'));
-
-      expect(queryByTestId('voice-teaser')).toBeNull();
-      expect(getByTestId('chat-input')).toBeTruthy();
-      expect(TextInput.prototype.focus).not.toHaveBeenCalled();
-      expect(openPaywall()).not.toHaveBeenCalled();
-    });
-  });
-
   it('with Plus unlocked, shows no lock and goes past the paywall', async () => {
     runInAction(() => {
-      purchaseStore.plusUnlocked = true;
       modelStore.models = modelsList as any;
       modelStore.activeModelId = modelsList[0].id;
     });
@@ -185,9 +110,6 @@ describe('ChatScreen voice mode entry', () => {
     expect(
       mockSheetsShown.length > 0 || voiceModeStore.phase !== 'closed',
     ).toBe(true);
-    runInAction(() => {
-      purchaseStore.plusUnlocked = false;
-    });
   });
 
   describe('in an ungated build', () => {
@@ -197,7 +119,7 @@ describe('ChatScreen voice mode entry', () => {
       (global as any).__PLUS_STORE_GATE__ = false;
       defaultSource.openPaywall.mockClear();
       voiceEntitlement.register({
-        isUnlocked: () => voiceModeStore.unlockOverride ?? isPlusUnlocked(),
+        isUnlocked: () => voiceModeStore.unlockOverride ?? true,
         openPaywall: defaultSource.openPaywall,
       });
     });
@@ -213,7 +135,6 @@ describe('ChatScreen voice mode entry', () => {
         modelStore.activeModelId = modelsList[0].id;
       });
       const {getByTestId, queryByTestId} = renderScreen();
-      expect(purchaseStore.plusUnlocked).toBe(false);
       expect(queryByTestId('voice-mode-lock')).toBeNull();
 
       await act(async () => {

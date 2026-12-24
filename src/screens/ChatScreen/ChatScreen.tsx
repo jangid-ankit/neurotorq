@@ -12,7 +12,6 @@ import {
   VoiceModeControlsContext,
   VoiceModeView,
   VoiceSetupSheet,
-  VoiceTeaser,
 } from '../../components';
 import {PalSheet} from '../../components/PalsSheets';
 
@@ -328,13 +327,6 @@ export const ChatScreen: React.FC = observer(() => {
         />
       </View>
       {voiceModeStore.isFullViewOpen && <VoiceModeView />}
-      {teaserOpen && (
-        <VoiceTeaser
-          onGetPlus={voiceMode.getPlus}
-          onKeepTyping={voiceMode.keepTyping}
-          onClose={handleCloseVoiceTeaser}
-        />
-      )}
       <VoiceSetupSheet
         isVisible={voiceMode.sheet?.kind === 'setup'}
         onClose={handleCloseVoiceSetup}
