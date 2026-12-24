@@ -11,12 +11,14 @@ Use a **brief ENT tap**. This CB350RS sent `04` for a tap. Holding ENT appeared 
 3. In **OBD2 Scanner → Honda BTU**, enable **HONDA BTU F7EB** and accept any iOS pairing prompt. Keep the existing pairing. Wait for **Connected · ENT registered**. Check the dash icon and the panel state before requesting any mode change.
 4. If the bike already forwards ENT, a short tap confirms **Ready** and can launch voice. Otherwise tap **Request phone mode** while parked and wait for **Ready**. The app no longer requests a dash change automatically. Enable **Voice on ENT tap** for foreground voice. **Test voice** checks chat entry independently of the bike.
 
+With ordinary voice closed, a short ENT tap opens a fresh foreground chat. Tap ENT again to exit, including during a reply. The next tap starts another chat. Earlier chats stay in history. Use the on-screen mic to continue the selected chat.
+
 A stopped or missing blinking icon alone does not identify a disconnect. Check whether the panel still says **Connected** or **Ready**, and whether a short ENT tap adds an `04` packet. If setup fails, record the stage and message before retrying. Do not clear the dash pairing. A dropped connection during setup pauses retries. After a successful connection the app can reconnect across ignition cycles, but a new phone mode request may be needed.
 
 ## Use voice from the Home Screen
 
 1. With the bike connected and voice mode closed, tap **Start ride voice** on the Honda panel. This explicitly turns on the mic for the session. Wait in Chat until **ENT ready** appears. iOS should show microphone use.
-2. Go Home. Tap ENT briefly, pause about one second, then ask one question. Start speaking within eight seconds. Wait for the reply to finish before tapping again. Test two consecutive questions while parked.
+2. Go Home. Tap ENT briefly, pause about one second, then ask one question. Start speaking within eight seconds. A tap during capture or a reply cancels the current turn and keeps the ride armed. Wait for ENT ready to ask another question in the same chat. Test two consecutive questions while parked.
 3. Return to Chat and close or mute voice mode to end the session. A bike disconnect, mode change away from phone mode or audio interruption also ends it. Restart ride voice in the foreground after reconnecting. A BLE reconnect by itself never arms the microphone.
 
 The microphone stays active during standby and replies. The app discards those audio chunks before speech detection or transcription. Only an ENT-triggered question enters normal chat processing. This costs battery. Ride voice uses CPU inference because [iOS restricts Metal in the background](https://developer.apple.com/documentation/metal/preparing-your-metal-app-to-run-in-the-background). A GPU model reloads on CPU and remains there until unloaded. Saved preferences are unchanged. The app cannot listen after termination.

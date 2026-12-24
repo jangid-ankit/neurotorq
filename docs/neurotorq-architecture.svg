@@ -1,0 +1,85 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="1000" viewBox="0 0 1100 1000" role="img" aria-labelledby="title desc">
+<title id="title">Neurotorq iOS architecture</title>
+<desc id="desc">Honda ENT and on-screen controls enter the voice controller. OBD supplies engine data to speech detection and the answer router. Whisper transcripts and typed questions share chat routing. Both deterministic and model replies use persisted IDs and TTS. Only Ride Voice stays armed between ENT commands.</desc>
+<style>text{font-family:Arial,sans-serif;font-size:18px;fill:#41546a} .label{font-size:22px;font-weight:bold;fill:inherit} .cap{font-size:15px;font-weight:bold;letter-spacing:2px} .wire{stroke:#62788b;stroke-width:2.2;fill:none;marker-end:url(#arrow)} .signal{stroke:#007667;stroke-dasharray:6 5;marker-end:url(#data)}</style>
+<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#62788b"/></marker><marker id="data" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#007667"/></marker></defs>
+<rect width="1100" height="1000" rx="16" fill="#f2f6fa"/>
+<text x="42" y="45" style="font-size:29px;font-weight:bold;fill:#142f48">Neurotorq  /  iOS voice and telemetry</text>
+<text x="42" y="80" class="cap">CONTROLS</text><text x="732" y="80" class="cap" style="fill:#00695b">INDEPENDENT OBD2 LINK</text>
+<g transform="translate(42 96)">
+<rect width="313" height="88" rx="12" fill="#fff" stroke="#ccd9e1"/>
+<rect y="18" width="5" height="52" rx="2" fill="#265baa"/>
+<text x="22" y="35" class="label" fill="#265baa">Honda BTU</text>
+<text x="22" y="63">CoreBluetooth · short ENT</text></g>
+<g transform="translate(385 96)">
+<rect width="315" height="88" rx="12" fill="#fff" stroke="#ccd9e1"/>
+<rect y="18" width="5" height="52" rx="2" fill="#265baa"/>
+<text x="22" y="35" class="label" fill="#265baa">Chat and Honda panel</text>
+<text x="22" y="63">Voice button · Start ride voice</text></g>
+<g transform="translate(732 96)">
+<rect width="326" height="88" rx="12" fill="#fff" stroke="#ccd9e1"/>
+<rect y="18" width="5" height="52" rx="2" fill="#00695b"/>
+<text x="22" y="35" class="label" fill="#00695b">ELM327 adapter</text>
+<text x="22" y="63">BLE transport · PID polling</text></g>
+<path class="wire" d="M198 184V222"/><path class="wire" d="M542 184V222"/><path class="wire" d="M895 184V222"/>
+<g transform="translate(42 224)">
+<rect width="658" height="88" rx="12" fill="#fff" stroke="#ccd9e1"/>
+<rect y="18" width="5" height="52" rx="2" fill="#265baa"/>
+<text x="22" y="35" class="label" fill="#265baa">useVoiceMode  /  VoiceModeStore</text>
+<text x="22" y="63">Foreground voice session or armed Ride Voice · cancel and cleanup</text></g>
+<g transform="translate(732 224)">
+<rect width="326" height="88" rx="12" fill="#fff" stroke="#ccd9e1"/>
+<rect y="18" width="5" height="52" rx="2" fill="#00695b"/>
+<text x="22" y="35" class="label" fill="#00695b">TelemetryStore</text>
+<text x="22" y="63">RPM · live values · ring buffer</text></g>
+<path class="wire" d="M371 312V350"/><path class="wire" d="M895 312V350"/>
+<g transform="translate(42 352)">
+<rect width="658" height="88" rx="12" fill="#fff" stroke="#ccd9e1"/>
+<rect y="18" width="5" height="52" rx="2" fill="#265baa"/>
+<text x="22" y="35" class="label" fill="#265baa">Microphone → Endpointer → Whisper</text>
+<text x="22" y="63">16 kHz mono PCM · pause and timeout checks · local transcription</text></g>
+<g transform="translate(732 352)">
+<rect width="326" height="88" rx="12" fill="#fff" stroke="#ccd9e1"/>
+<rect y="18" width="5" height="52" rx="2" fill="#00695b"/>
+<text x="22" y="35" class="label" fill="#00695b">Ride history</text>
+<text x="22" y="63">CSV logs · WatermelonDB</text></g>
+<path class="wire signal" d="M775 312V332H647V350"/>
+<text x="551" y="338" style="fill:#00695b;font-size:15px">Live RPM</text>
+<path class="wire" d="M371 440V487"/>
+<text x="384" y="469">Transcript</text>
+<path class="wire signal" d="M1030 312H1073V465H824V487"/>
+<path class="wire signal" d="M972 440V487"/>
+<g transform="translate(42 489)">
+<rect width="1016" height="88" rx="12" fill="#fff" stroke="#ccd9e1"/>
+<rect y="18" width="5" height="52" rx="2" fill="#173854"/>
+<text x="22" y="35" class="label" fill="#173854">useChatSession  /  shared reply routing</text>
+<text x="22" y="63">Spoken or typed question · prompt edits · live sensors · ride history · conversational requests</text></g>
+<path class="wire" d="M286 577V615"/><path class="wire" d="M812 577V615"/>
+<g transform="translate(42 617)">
+<rect width="493" height="88" rx="12" fill="#fff" stroke="#ccd9e1"/>
+<rect y="18" width="5" height="52" rx="2" fill="#934716"/>
+<text x="22" y="35" class="label" fill="#934716">Deterministic answer</text>
+<text x="22" y="63">Rules and stored data · one complete text reply</text></g>
+<g transform="translate(565 617)">
+<rect width="493" height="88" rx="12" fill="#fff" stroke="#ccd9e1"/>
+<rect y="18" width="5" height="52" rx="2" fill="#265baa"/>
+<text x="22" y="35" class="label" fill="#265baa">Model answer</text>
+<text x="22" y="63">Local inference · CPU in Ride Voice · token stream</text></g>
+<path class="wire" d="M286 705V743"/><path class="wire" d="M812 705V743"/>
+<g transform="translate(42 745)">
+<rect width="1016" height="88" rx="12" fill="#fff" stroke="#ccd9e1"/>
+<rect y="18" width="5" height="52" rx="2" fill="#173854"/>
+<text x="22" y="35" class="label" fill="#173854">ChatSessionStore → TTSStore → speaker or headset</text>
+<text x="22" y="63">Saved assistant ID links the chat row, speech progress and completion. Voice mode waits for playback to finish.</text></g>
+<path class="wire" d="M286 833V871"/><path class="wire" d="M812 833V871"/>
+<g transform="translate(42 873)">
+<rect width="493" height="88" rx="12" fill="#fff" stroke="#ccd9e1"/>
+<rect y="18" width="5" height="52" rx="2" fill="#265baa"/>
+<text x="22" y="35" class="label" fill="#265baa">Foreground · listen again</text>
+<text x="22" y="63">ENT exits. The next ENT starts a fresh chat.</text></g>
+<g transform="translate(565 873)">
+<rect width="493" height="88" rx="12" fill="#fff" stroke="#ccd9e1"/>
+<rect y="18" width="5" height="52" rx="2" fill="#00695b"/>
+<text x="22" y="35" class="label" fill="#00695b">Ride Voice · wait for ENT</text>
+<text x="22" y="63">Discard standby audio. ENT cancels an active turn.</text></g>
+</svg>

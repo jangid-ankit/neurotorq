@@ -1,5 +1,7 @@
 # Neurotorq iOS Handoff Prompt
 
+> Read the [current architecture and field handoff](neurotorq-architecture.md) first. The original brief below preserves the design proposals and earlier field results.
+
 Continue development of Neurotorq, my on-device motorcycle assistant, in the existing repository. Treat this as the starting brief for a new session. Field results below are from my Honda CB350RS and iPhone on 24 December 2026. Read the current code and check the branch before editing.
 
 **Execution order:**
@@ -104,3 +106,4 @@ Starting Jest suite from repo root:
 
 ```sh
 yarn test --runInBand --coverage=false useVoiceMode.test.ts endpointer.test.ts ChatInput.test.tsx HondaPanel.test.tsx VoiceModeView.test.tsx VoiceBar.test.tsx cascadeEngine.test.ts whisperAsrEngine.test.ts VoiceModeStore.test.ts ModelStore.test.ts
+```
