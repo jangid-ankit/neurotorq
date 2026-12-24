@@ -755,6 +755,58 @@ export const useChatSession = (
     opts: SendOptions = {},
   ): Promise<UndoneSend | undefined> => {
     const sentFrom = chatSessionStore.activeSessionId;
+    const stopsAtSend = stopsBeforeLease.current;
+
+    // Persistence replaces the temporary ID. The voice turn and TTS stream
+    // must both refer to the saved assistant row.
+    const answerDirectly = async (
+      text: string,
+      modelName: string,
+      reason: string,
+    ) => {
+      const session = chatSessionStore.activeSessionId;
+      if (
+        stopsBeforeLease.current !== stopsAtSend ||
+        (sentFrom != null && session !== sentFrom)
+      ) {
+        return;
+      }
+      const reply: MessageType.Text = {
+        author: assistant,
+        createdAt: Date.now(),
+        id: '',
+        text,
+        type: 'text',
+        metadata: {
+          conversationId: conversationIdRef.current,
+          copyable: true,
+          ...(opts.spoken ? {spoken: true} : {}),
+          neurotorqModelName: modelName,
+          neurotorqTier: 'deterministic',
+          neurotorqReason: reason,
+          neurotorqSwapMs: 0,
+        },
+      };
+      await addMessage(reply);
+      if (
+        !reply.id ||
+        chatSessionStore.activeSessionId !== session ||
+        stopsBeforeLease.current !== stopsAtSend
+      ) {
+        return;
+      }
+      opts.onTurnCreated?.(reply.id);
+      if (ttsStore.streamsReplies) {
+        try {
+          ttsStore.onAssistantMessageStart(reply.id);
+          ttsStore.onAssistantMessageChunk(reply.id, text);
+          ttsStore.onAssistantMessageComplete(reply.id, text);
+        } catch (error) {
+          console.warn('[useChatSession] Direct reply speech failed:', error);
+          await ttsStore.stop('direct_reply_failed').catch(() => {});
+        }
+      }
+    };
 
     // 0) System-prompt correction loop (manual in Pals + conversational here).
     const promptIntent = parsePromptCorrectionIntent(message.text);
@@ -846,23 +898,11 @@ export const useChatSession = (
         }
       }
 
-      const replyId = randId();
-      await addMessage({
-        author: assistant,
-        createdAt: Date.now(),
-        id: replyId,
-        text: replyText,
-        type: 'text',
-        metadata: {
-          conversationId: conversationIdRef.current,
-          copyable: true,
-          neurotorqModelName: 'System Prompt Editor',
-          neurotorqTier: 'deterministic',
-          neurotorqReason: `prompt:${promptIntent.kind}`,
-          neurotorqSwapMs: 0,
-        },
-      });
-      opts.onTurnCreated?.(replyId);
+      await answerDirectly(
+        replyText,
+        'System Prompt Editor',
+        `prompt:${promptIntent.kind}`,
+      );
       return;
     }
 
@@ -873,6 +913,12 @@ export const useChatSession = (
     if (isSimplePastRidesSummaryQuery(message.text)) {
       const limit = parseRequestedPastRidesLimit(message.text) ?? 5;
       const rides = await queryRecentRidesFromDb(limit);
+      if (
+        stopsBeforeLease.current !== stopsAtSend ||
+        chatSessionStore.activeSessionId !== sentFrom
+      ) {
+        return;
+      }
       deterministicText = formatRecentRidesSummary(rides);
       deterministicReason = `fast-path:past_rides(${rides.length})`;
     } else {
@@ -901,24 +947,11 @@ export const useChatSession = (
         },
       };
       await addMessage(userMsg);
-      const replyId = randId();
-      const replyMsg: MessageType.Text = {
-        author: assistant,
-        createdAt: Date.now(),
-        id: replyId,
-        text: deterministicText,
-        type: 'text',
-        metadata: {
-          conversationId: conversationIdRef.current,
-          copyable: true,
-          neurotorqModelName: 'FAST · Live Sensor',
-          neurotorqTier: 'deterministic',
-          neurotorqReason: deterministicReason,
-          neurotorqSwapMs: 0,
-        },
-      };
-      await addMessage(replyMsg);
-      opts.onTurnCreated?.(replyId);
+      await answerDirectly(
+        deterministicText,
+        'FAST · Live Sensor',
+        deterministicReason,
+      );
       const power = await getDevicePowerState();
       appendPowerTelemetry({
         timestampMs: Date.now(),
@@ -941,7 +974,6 @@ export const useChatSession = (
       return;
     }
 
-    const stopsAtSend = stopsBeforeLease.current;
     if (modelStore.isGenerationBusy) {
       chatSessionStore.setIsStopping(true);
     }
