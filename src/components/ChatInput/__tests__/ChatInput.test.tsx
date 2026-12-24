@@ -1120,7 +1120,7 @@ describe('voice mode button', () => {
   it('routes Honda ENT to voice mode and unsubscribes when typing', () => {
     const unsubscribe = jest.fn();
     const listen = jest
-      .spyOn(hondaBTU, 'onLongPress')
+      .spyOn(hondaBTU, 'onVoiceRequest')
       .mockReturnValue(unsubscribe);
     const {getByPlaceholderText} = renderInput();
     listen.mock.calls[0][0]();

@@ -25,6 +25,14 @@ final class HondaBTUModule: RCTEventEmitter {
     DispatchQueue.main.async { HondaBTUManager.shared.setEnabled(enabled) }
   }
 
+  @objc func setAllowTap(_ enabled: Bool) {
+    DispatchQueue.main.async { HondaBTUManager.shared.setAllowTap(enabled) }
+  }
+
+  @objc func testVoice() {
+    DispatchQueue.main.async { HondaBTUManager.shared.requestVoice() }
+  }
+
   @objc func setThreshold(_ ms: NSNumber) {
     DispatchQueue.main.async { HondaBTUManager.shared.setThreshold(ms.intValue) }
   }

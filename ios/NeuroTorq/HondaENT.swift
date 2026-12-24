@@ -3,7 +3,13 @@ import Foundation
 /// SAB Select is a train of 04 notifications without a release event.
 /// Only observed repeats count toward a hold. Silence can only end a press.
 struct HondaENT {
-  enum Gesture: String { case short, long }
+  enum Gesture: String {
+    case short, long
+
+    func requestsVoice(allowTap: Bool) -> Bool {
+      self == .long || allowTap
+    }
+  }
   static let releaseGap: TimeInterval = 0.5
   var thresholdMS = 600
   private var start: TimeInterval?
@@ -33,5 +39,20 @@ struct HondaENT {
       fired = false
     }
     return start != nil && !fired ? .short : nil
+  }
+}
+
+/// Retain only button notifications, never security or telemetry data.
+struct HondaButtonTrace {
+  private(set) var count = 0
+  private(set) var recent: [String] = []
+  private var last: TimeInterval?
+
+  mutating func record(_ hex: String, at now: TimeInterval) {
+    let gap = last.map { "+\(Int(((now - $0) * 1000).rounded())) ms" } ?? "first"
+    last = now
+    count += 1
+    recent.insert("#\(count)   \(hex)   \(gap)", at: 0)
+    if recent.count > 10 { recent.removeLast() }
   }
 }

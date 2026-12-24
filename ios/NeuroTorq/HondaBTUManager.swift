@@ -59,6 +59,8 @@ final class HondaBTUManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
   private var timeout: DispatchWorkItem?
   private var release: DispatchWorkItem?
   private var ent = HondaENT()
+  private var trace = HondaButtonTrace()
+  private var allowTap: Bool { defaults.bool(forKey: "honda.allowTap") }
   private var state = "Off"
   private var packet = "—"
   private var gesture = "—"
@@ -67,6 +69,7 @@ final class HondaBTUManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
   var snapshot: [String: Any] {
     [
       "enabled": enabled, "state": state, "packet": packet, "gesture": gesture,
+      "allowTap": allowTap, "recent": trace.recent, "count": trace.count,
       "threshold": ent.thresholdMS, "device": bike?.name ?? Self.targetName,
     ]
   }
@@ -80,6 +83,14 @@ final class HondaBTUManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
     let threshold = defaults.integer(forKey: "honda.threshold")
     if threshold > 0 { ent.thresholdMS = threshold }
     if enabled { start() }
+  }
+
+  func setAllowTap(_ value: Bool) {
+    // Do not reinterpret a pending press when the rider changes the setting.
+    release?.cancel()
+    _ = ent.release()
+    defaults.set(value, forKey: "honda.allowTap")
+    update()
   }
 
   func setThreshold(_ ms: Int) {
@@ -185,6 +196,7 @@ final class HondaBTUManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
   func centralManager(_ central: CBCentralManager, didConnect p: CBPeripheral) {
     guard enabled, p === bike else { return }
     reset()
+    trace = HondaButtonTrace()
     packet = "—"
     gesture = "—"
     phase = .discovering
@@ -382,7 +394,9 @@ final class HondaBTUManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
   private func handleButton(_ bytes: Data) {
     packet = bytes.map { String(format: "%02X", $0) }.joined(separator: " ")
     release?.cancel()
-    report(ent.receive(bytes, at: ProcessInfo.processInfo.systemUptime))
+    let now = ProcessInfo.processInfo.systemUptime
+    trace.record(packet, at: now)
+    report(ent.receive(bytes, at: now))
     if bytes == Data([4]) {
       let work = DispatchWorkItem { [weak self] in
         guard let self else { return }
@@ -396,6 +410,10 @@ final class HondaBTUManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
   private func report(_ result: HondaENT.Gesture?) {
     if let result { gesture = "ENT " + result.rawValue }
     update()
-    if result == .long { bridge?.sendEvent(withName: "hondaVoice", body: nil) }
+    if result?.requestsVoice(allowTap: allowTap) == true { requestVoice() }
+  }
+
+  func requestVoice() {
+    bridge?.sendEvent(withName: "hondaVoice", body: nil)
   }
 }

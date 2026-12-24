@@ -7,6 +7,9 @@ export type HondaState = {
   packet: string;
   gesture: string;
   threshold: number;
+  allowTap: boolean;
+  count: number;
+  recent: string[];
 };
 
 const nativeModule = Platform.OS === 'ios' && NativeModules.HondaBTUModule;
@@ -15,6 +18,14 @@ const emitter = nativeModule ? new NativeEventEmitter(nativeModule) : null;
 export const hondaBTU = {
   supported: Boolean(emitter),
   setEnabled: (enabled: boolean) => nativeModule.setEnabled(enabled),
+  setAllowTap: (enabled: boolean) => nativeModule.setAllowTap(enabled),
+  testVoice() {
+    if (!emitter?.listenerCount('hondaVoice')) {
+      return false;
+    }
+    nativeModule.testVoice();
+    return true;
+  },
   setThreshold: (ms: number) => nativeModule.setThreshold(ms),
   observe(handler: (state: HondaState) => void) {
     const sub = emitter?.addListener('hondaState', event =>
@@ -25,7 +36,7 @@ export const hondaBTU = {
     }
     return () => sub?.remove();
   },
-  onLongPress(handler: () => void) {
+  onVoiceRequest(handler: () => void) {
     const sub = emitter?.addListener('hondaVoice', handler);
     return () => sub?.remove();
   },

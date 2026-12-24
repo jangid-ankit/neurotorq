@@ -461,7 +461,7 @@ export const ChatInput = observer(
       if (!isVoiceModeButtonVisible || !onVoicePress) {
         return;
       }
-      return hondaBTU.onLongPress(() => {
+      return hondaBTU.onVoiceRequest(() => {
         if (navigation && !navigation.isFocused()) {
           navigation.dispatch(CommonActions.navigate(ROUTES.CHAT));
         }

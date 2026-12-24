@@ -8,6 +8,8 @@ jest.mock('../../../native/hondaBTU', () => ({
   hondaBTU: {
     observe: jest.fn(),
     setEnabled: jest.fn(),
+    setAllowTap: jest.fn(),
+    testVoice: jest.fn(),
     setThreshold: jest.fn(),
   },
 }));
@@ -22,6 +24,9 @@ it('shows the native snapshot and forwards switch and threshold changes', () => 
       packet: '04',
       gesture: 'ENT long',
       threshold: 600,
+      allowTap: false,
+      count: 2,
+      recent: ['#2   04   +700 ms', '#1   04   first'],
     });
     return unsubscribe;
   });
@@ -37,6 +42,14 @@ it('shows the native snapshot and forwards switch and threshold changes', () => 
     false,
   );
   expect(hondaBTU.setEnabled).toHaveBeenCalledWith(false);
+  expect(getByText(/700 ms/)).toBeTruthy();
+  fireEvent(getByLabelText('Also trigger on tap'), 'valueChange', true);
+  expect(hondaBTU.setAllowTap).toHaveBeenCalledWith(true);
+  fireEvent.press(getByText('Test voice'));
+  expect(getByText(/Chat is not listening/)).toBeTruthy();
+  jest.mocked(hondaBTU.testVoice).mockReturnValue(true);
+  fireEvent.press(getByText('Test voice'));
+  expect(getByText(/Voice request sent/)).toBeTruthy();
   unmount();
   expect(unsubscribe).toHaveBeenCalledTimes(1);
 });

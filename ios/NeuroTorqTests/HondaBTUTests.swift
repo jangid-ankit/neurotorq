@@ -4,6 +4,26 @@ import XCTest
 final class HondaBTUTests: XCTestCase {
   let select = Data([4])
 
+  func testTapOptInAndNoDuplicateOnHoldRelease() {
+    var ent = HondaENT()
+    XCTAssertNil(ent.receive(select, at: 1))
+    let tap = ent.release()
+    XCTAssertEqual(tap?.requestsVoice(allowTap: false), false)
+    XCTAssertEqual(tap?.requestsVoice(allowTap: true), true)
+    let results = [2.0, 2.3, 2.6, 2.9].compactMap { ent.receive(select, at: $0) }
+    XCTAssertEqual(results, [.long])
+    XCTAssertEqual(results.first?.requestsVoice(allowTap: false), true)
+    XCTAssertNil(ent.release())
+  }
+
+  func testTraceShowsIdenticalPacketsAndSlowRepeats() {
+    var trace = HondaButtonTrace()
+    for i in 0..<12 { trace.record("04", at: Double(i) * 0.65) }
+    XCTAssertEqual(trace.count, 12)
+    XCTAssertEqual(trace.recent.count, 10)
+    XCTAssertEqual(trace.recent.first, "#12   04   +650 ms")
+  }
+
   func testShortAndRepeatedHold() {
     var ent = HondaENT()
     XCTAssertNil(ent.receive(select, at: 1))
