@@ -8,7 +8,6 @@ import {
   Bubble,
   ChatView,
   ErrorSnackbar,
-  ModelErrorReportSheet,
   VoiceMemorySheet,
   VoiceModeControlsContext,
   VoiceModeView,
@@ -25,7 +24,6 @@ import {
   modelStore,
   chatSessionStore,
   palStore,
-  serverStore,
   ttsStore,
   uiStore,
   voiceModeStore,
@@ -132,28 +130,14 @@ export const ChatScreen: React.FC = observer(() => {
     setIsPalSheetVisible(false);
   }, []);
 
-  // Handlers for model error report
-  const handleReportModelError = React.useCallback(() => {
-    if (modelStore.modelLoadError) {
-      setErrorToReport(modelStore.modelLoadError);
-      setIsErrorReportVisible(true);
-      modelStore.clearModelLoadError();
-    }
-  }, []);
-
-  const handleCloseErrorReport = React.useCallback(() => {
-    setIsErrorReportVisible(false);
-    setErrorToReport(null);
-  }, []);
-
   const visionEnabled = modelStore.activeModelCaps.visionActive;
 
   // Resolver is the single source of truth for reasoning capability.
   // Pill is reachable whenever the model is not known to be non-reasoning
-  // (fail-open on 'unknown' so remote + missed-local models are reachable).
+  // (fail-open on 'unknown' so missed-local models are reachable).
   const reasoningCapability = resolveReasoningCapability(
     modelStore.activeModel,
-    serverStore.remoteReasoning,
+    {},
   );
   const thinkingSupported =
     !!modelStore.activeModel && reasoningCapability.isReasoning !== 'no';
@@ -374,14 +358,8 @@ export const ChatScreen: React.FC = observer(() => {
         <ErrorSnackbar
           error={modelStore.modelLoadError}
           onDismiss={() => modelStore.clearModelLoadError()}
-          onReport={handleReportModelError}
         />
       )}
-      <ModelErrorReportSheet
-        isVisible={isErrorReportVisible}
-        onClose={handleCloseErrorReport}
-        error={errorToReport}
-      />
       {activePal && (
         <PalSheet
           isVisible={isPalSheetVisible}

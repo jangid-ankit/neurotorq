@@ -5,7 +5,7 @@ import {ModelSettings} from '../../screens/ModelsScreen/ModelSettings';
 import {Sheet} from '../Sheet';
 import {ProjectionModelSelector} from '../ProjectionModelSelector';
 import {Model, ModelOrigin} from '../../utils/types';
-import {modelStore, serverStore} from '../../store';
+import {modelStore} from '../../store';
 import {chatTemplates} from '../../utils/chat';
 import {
   resolveReasoningCapability,
@@ -42,7 +42,7 @@ export const ModelSettingsSheet: React.FC<ModelSettingsSheetProps> = memo(
     // Reasoning override (seeded from the resolver so the controls show the
     // effective state). Axis-1 is reasoning yes/no; axis-2 graded effort + set.
     const seedReasoning = () =>
-      resolveReasoningCapability(model, serverStore.remoteReasoning);
+      resolveReasoningCapability(model, {});
     const [isReasoningModel, setIsReasoningModel] = useState(
       () => seedReasoning().isReasoning === 'yes',
     );
@@ -89,10 +89,7 @@ export const ModelSettingsSheet: React.FC<ModelSettingsSheetProps> = memo(
         setTempModelName(model.name);
         setTempChatTemplate(model.chatTemplate);
         setTempStopWords(model.stopWords || []);
-        const cap = resolveReasoningCapability(
-          model,
-          serverStore.remoteReasoning,
-        );
+        const cap = resolveReasoningCapability(model, {});
         setIsReasoningModel(cap.isReasoning === 'yes');
         setSupportsEffort(cap.supportsEffort);
         setEffortSet(orderEffortValues(cap.effortValues));

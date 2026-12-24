@@ -11,7 +11,6 @@ import {
   modelStore,
   NEW_SESSION_TITLE,
   palStore,
-  serverStore,
   ttsStore,
   uiStore,
 } from '../store';
@@ -32,12 +31,7 @@ import {
   User,
   type AgentToolCall,
 } from '../utils/types';
-import {
-  RemoteModelNotReadyError,
-  RemoteModelRequestWithdrawnError,
-  createMultimodalWarning,
-} from '../utils/errors';
-import {routerFailureMessage} from '../utils/routerCopy';
+import {createMultimodalWarning} from '../utils/errors';
 import {
   assembleMessages,
   resolveSystemMessages,
@@ -235,7 +229,7 @@ const prepareCompletion = async ({
   // governs what prior <think> we SEND.
   const reasoningCapability = resolveReasoningCapability(
     modelStore.activeModel,
-    serverStore.remoteReasoning,
+    {},
   );
   const isReasoningCapable = reasoningCapability.isReasoning !== 'no';
   cleanCompletionParams.reasoning_format = 'auto';
@@ -516,8 +510,7 @@ async function applyEventToStore(
         const activeModel = modelStore.activeModel;
         if (
           activeModel &&
-          resolveReasoningCapability(activeModel, serverStore.remoteReasoning)
-            .isReasoning !== 'yes'
+          resolveReasoningCapability(activeModel, {}).isReasoning !== 'yes'
         ) {
           modelStore.recordReasoningObserved(activeModel.id);
         }
@@ -1340,10 +1333,7 @@ export const useChatSession = (
     } catch (error) {
       console.error('Completion error:', error);
       vtrace('run.error', {aborted: lease.signal.aborted});
-      // Send stays blocked until an undone turn's rows are gone.
-      if (!(error instanceof RemoteModelRequestWithdrawnError)) {
-        runUi.stop();
-      }
+      runUi.stop();
 
       // Stop any in-flight TTS — the completion errored, so buffered
       // audio should not keep playing.
@@ -1453,31 +1443,6 @@ export const useChatSession = (
       if (turnAbsorbedError) {
         // Footer already surfaces interrupted / truncationLikely; nothing
         // more to add to chat.
-      } else if (error instanceof RemoteModelRequestWithdrawnError) {
-        if (!hasPartialContent) {
-          await chatSessionStore.deleteMessageFromSession(
-            messageInfo.sessionId,
-            textMessage.id,
-          );
-          if (wasUntitled) {
-            await chatSessionStore.updateSessionTitleBySessionId(
-              messageInfo.sessionId,
-              NEW_SESSION_TITLE,
-            );
-          }
-          undone = {message, sessionId: messageInfo.sessionId};
-        }
-      } else if (error instanceof RemoteModelNotReadyError) {
-        const text = routerFailureMessage(
-          error.cause,
-          error.serverMessage,
-          l10n,
-        );
-        await chatSessionStore.addMessageToSession(
-          messageInfo.sessionId,
-          systemRow(text),
-        );
-        AccessibilityInfo.announceForAccessibility(text);
       } else if (errorMessage.includes('network')) {
         await addSystemMessage(l10n.common.networkError);
       } else if (isToolArgsParseError) {

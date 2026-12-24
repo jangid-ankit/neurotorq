@@ -31,7 +31,7 @@ import {useTheme, useMemoryCheck, useStorageCheck} from '../../../hooks';
 
 import {createStyles} from './styles';
 
-import {uiStore, modelStore, serverStore} from '../../../store';
+import {uiStore, modelStore} from '../../../store';
 import {t} from '../../../locales';
 
 import {
@@ -371,11 +371,6 @@ export const ModelCard: React.FC<ModelCardProps> = observer(
               if (isActiveModel) {
                 modelStore.manualReleaseContext();
               }
-              serverStore.removeUserSelectedModel(
-                model.serverId!,
-                model.remoteModelId!,
-              );
-              serverStore.removeServerIfOrphaned(model.serverId!);
             },
           },
         ],

@@ -11,7 +11,6 @@ import type {TokenRadius, TokenStroke, TokenTypography} from '../theme/tokens';
 import {SkillKey} from '.';
 import type {TalentResult} from '../services/talents/types';
 import type {ReasoningCapability} from './reasoningCapability';
-import type {ServerType} from './serverTypes';
 import type {Samplers} from './samplerParams';
 
 /**
@@ -474,7 +473,7 @@ export interface ServerConfig {
   requestTimeoutMs?: number; // Per-server network timeout in ms; undefined = API default
   // detectServerType seeds it best-effort; user selection wins. undefined =
   // unknown, on rows written before the field existed.
-  serverType?: ServerType;
+  serverType?: string;
 }
 
 /**
@@ -543,7 +542,7 @@ export interface RemoteSessionBinding {
   serverId: string;
   remoteModelId: string;
   url: string;
-  serverType: ServerType;
+  serverType: string;
 }
 
 export enum ModelType {

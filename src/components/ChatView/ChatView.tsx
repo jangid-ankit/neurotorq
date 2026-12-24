@@ -39,7 +39,6 @@ import {
 
 import ImageView from './ImageView';
 import {BannerRow} from './BannerRow';
-import {RouterLoadStatus, boundRouterLoad} from '../RouterLoadStatus';
 import {createStyles} from './styles';
 
 import {IncreaseContextSheet} from '../IncreaseContextSheet';
@@ -90,7 +89,6 @@ import {
   ChatHeader,
   ChatEmptyPlaceholder,
   VideoPalEmptyPlaceholder,
-  ContentReportSheet,
   GreetingBubble,
   SuggestedPromptsRow,
   VoiceBar,
@@ -206,17 +204,13 @@ export interface ChatProps extends Omit<ChatTopLevelProps, 'onSendPress'> {
  * its deps), and FlatList would unmount + remount the header every
  * ~50ms — killing both Animated.loop and setInterval.
  */
-const PendingIndicatorView: React.FC = observer(() =>
-  !chatSessionStore.isStopping && boundRouterLoad() ? (
-    <RouterLoadStatus />
-  ) : (
-    <PendingIndicator
-      pendingTalentNames={chatSessionStore.agentUiState.pendingTalentNames}
-      toolCallTokenCount={chatSessionStore.toolCallTokenCount}
-      isStopping={chatSessionStore.isStopping}
-    />
-  ),
-);
+const PendingIndicatorView: React.FC = observer(() => (
+  <PendingIndicator
+    pendingTalentNames={chatSessionStore.agentUiState.pendingTalentNames}
+    toolCallTokenCount={chatSessionStore.toolCallTokenCount}
+    isStopping={chatSessionStore.isStopping}
+  />
+));
 
 type L10n = React.ContextType<typeof L10nContext>;
 
@@ -314,8 +308,6 @@ export const ChatView = observer(
     const [menuPosition, setMenuPosition] = React.useState({x: 0, y: 0});
     const [selectedMessage, setSelectedMessage] =
       React.useState<MessageType.Any | null>(null);
-    const [isReportSheetVisible, setIsReportSheetVisible] =
-      React.useState(false);
 
     // Pagination state
     const [isNextPageLoading, setNextPageLoading] = React.useState(false);
@@ -804,16 +796,6 @@ export const ChatView = observer(
           disabled: !canGenerate,
         });
       }
-
-      baseItems.push({
-        label: reportContentLabel,
-        onPress: () => {
-          setIsReportSheetVisible(true);
-          handleMenuDismiss();
-        },
-        icon: () => <AlertIcon stroke={theme.colors.primary} />,
-        disabled: false,
-      });
 
       return baseItems;
     }, [
@@ -1322,12 +1304,6 @@ export const ChatView = observer(
             anchor={menuPosition}>
             {menuItems.map(renderMenuItem)}
           </Menu>
-
-          {/* Content report sheet */}
-          <ContentReportSheet
-            isVisible={isReportSheetVisible}
-            onClose={() => setIsReportSheetVisible(false)}
-          />
 
           {increaseSheetOpen && activeModel && currentNCtx !== undefined ? (
             <IncreaseContextSheet

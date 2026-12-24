@@ -20,12 +20,9 @@ import {
   DownloadErrorDialog,
   ErrorSnackbar,
   ModelSettingsSheet,
-  ModelErrorReportSheet,
-  RemoteModelSheet,
-  ServerDetailsSheet,
 } from '../../components';
 
-import {uiStore, modelStore, hfStore, UIStore, serverStore} from '../../store';
+import {uiStore, modelStore, hfStore, UIStore} from '../../store';
 
 import {L10nContext} from '../../utils';
 import {Model, ModelOrigin} from '../../utils/types';
@@ -44,16 +41,6 @@ export const ModelsScreen: React.FC = observer(() => {
   // Centralized error state tracking - derive directly from MobX stores
   const [activeError, setActiveError] = useState<ErrorState | null>(null);
   const [isShowingErrorDialog, setIsShowingErrorDialog] = useState(false);
-
-  // Model error report sheet state
-  const [isErrorReportVisible, setIsErrorReportVisible] = useState(false);
-  const [errorToReport, setErrorToReport] = useState<ErrorState | null>(null);
-
-  // Remote model / server details sheets
-  const [remoteModelSheetVisible, setRemoteModelSheetVisible] = useState(false);
-  const [serverDetailsSheetVisible, setServerDetailsSheetVisible] =
-    useState(false);
-  const [selectedServerId, setSelectedServerId] = useState<string | null>(null);
 
   const theme = useTheme();
   const styles = createStyles(theme);
@@ -121,30 +108,6 @@ export const ModelsScreen: React.FC = observer(() => {
     setSelectedModel(undefined);
   };
 
-  const handleAddRemoteModel = () => {
-    setRemoteModelSheetVisible(true);
-  };
-
-  const handleManageServers = () => {
-    const servers = serverStore.servers;
-    if (servers.length === 1) {
-      handleOpenServerDetails(servers[0].id);
-    } else if (servers.length > 1) {
-      Alert.alert(l10n.settings.manageServers, undefined, [
-        ...servers.map(server => ({
-          text: server.name,
-          onPress: () => handleOpenServerDetails(server.id),
-        })),
-        {text: l10n.common.cancel, style: 'cancel' as const},
-      ]);
-    }
-  };
-
-  const handleOpenServerDetails = (serverId: string) => {
-    setSelectedServerId(serverId);
-    setServerDetailsSheetVisible(true);
-  };
-
   const handleDismissError = () => {
     // Clear errors from all stores
     hfStore.clearError();
@@ -168,19 +131,6 @@ export const ModelsScreen: React.FC = observer(() => {
       }
     }
     handleDismissError();
-  };
-
-  const handleReportModelError = () => {
-    if (activeError?.context === 'modelInit') {
-      setErrorToReport(activeError);
-      setIsErrorReportVisible(true);
-      handleDismissError();
-    }
-  };
-
-  const handleCloseErrorReport = () => {
-    setIsErrorReportVisible(false);
-    setErrorToReport(null);
   };
 
   const handleAddLocalModel = async () => {
@@ -370,7 +320,6 @@ export const ModelsScreen: React.FC = observer(() => {
               model={subItem}
               activeModelId={activeModelId}
               onOpenSettings={() => handleOpenSettings(subItem)}
-              onOpenServerDetails={handleOpenServerDetails}
             />
           )}
         />
@@ -393,7 +342,6 @@ export const ModelsScreen: React.FC = observer(() => {
           error={activeError}
           onDismiss={handleDismissError}
           onRetry={handleRetryAction}
-          onReport={handleReportModelError}
         />
       )}
 
@@ -448,31 +396,11 @@ export const ModelsScreen: React.FC = observer(() => {
       <FABGroup
         onAddHFModel={() => setHFSearchVisible(true)}
         onAddLocalModel={handleAddLocalModel}
-        onAddRemoteModel={handleAddRemoteModel}
-        onManageServers={handleManageServers}
-        hasServers={serverStore.servers.length > 0}
       />
       <ModelSettingsSheet
         isVisible={settingsVisible}
         onClose={handleCloseSettings}
         model={selectedModel}
-      />
-      <ModelErrorReportSheet
-        isVisible={isErrorReportVisible}
-        onClose={handleCloseErrorReport}
-        error={errorToReport}
-      />
-      <RemoteModelSheet
-        isVisible={remoteModelSheetVisible}
-        onDismiss={() => setRemoteModelSheetVisible(false)}
-      />
-      <ServerDetailsSheet
-        isVisible={serverDetailsSheetVisible}
-        onDismiss={() => {
-          setServerDetailsSheetVisible(false);
-          setSelectedServerId(null);
-        }}
-        serverId={selectedServerId}
       />
     </View>
   );

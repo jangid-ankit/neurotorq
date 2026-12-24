@@ -3,7 +3,6 @@ import {computed, makeAutoObservable, observable} from 'mobx';
 import {modelsList} from '../../jest/fixtures/models';
 
 import {downloadManager} from '../services/downloads';
-import {mockServerStore} from './serverStore';
 
 import {
   Model,
@@ -27,7 +26,6 @@ import {
   effectiveDraftModeOf,
 } from '../../src/store/draftResolution';
 import {resolveModelCaps} from '../../src/utils/modelCaps';
-import {samplerDefaultsFor} from '../../src/utils/remoteCaps';
 import {isDraftOnlyModel} from '../../src/utils/mtp';
 import type {
   CapabilityEnv,
@@ -356,9 +354,6 @@ class MockModelStore {
   // capability chain and stay reactive to store mutations.
   private get capabilityEnv(): CapabilityEnv {
     return {
-      remoteCaps: mockServerStore.remoteCaps,
-      listCaps: mockServerStore.listCaps,
-      binding: this.activeRemoteBinding,
       isMultimodalActive: this.isMultimodalActive,
       activeContextSettings: this.activeContextSettings,
       activeModelId: this.activeModelId,
@@ -373,11 +368,7 @@ class MockModelStore {
   }
 
   get activeSamplerDefaults(): Samplers | undefined {
-    return samplerDefaultsFor(
-      this.activeModel,
-      mockServerStore.remoteCaps,
-      this.activeRemoteBinding,
-    );
+    return undefined;
   }
 
   get displayModels(): Model[] {

@@ -16,7 +16,7 @@ import {NetworkError, AppCheckError, ServerError} from '../../../utils/errors';
 type Props = {
   result: BenchmarkResult;
   onDelete: (timestamp: string) => void;
-  onShare: (result: BenchmarkResult) => Promise<void>;
+  onShare?: (result: BenchmarkResult) => Promise<void>;
 };
 
 type ErrorType = 'network' | 'appCheck' | 'server' | 'generic' | null;
@@ -30,6 +30,9 @@ export const BenchResultCard = ({result, onDelete, onShare}: Props) => {
   const [errorType, setErrorType] = useState<ErrorType>(null);
 
   const handleSubmit = async () => {
+    if (!onShare) {
+      return;
+    }
     setIsSubmitting(true);
     setSubmitError(null);
     setErrorType(null);

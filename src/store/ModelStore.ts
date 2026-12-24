@@ -15,15 +15,9 @@ import {
 } from '../utils/completionTypes';
 
 import {fetchModelFilesDetails} from '../api/hf';
-import {profileFor} from '../api/servers';
-import {
-  LocalCompletionEngine,
-  OpenAICompletionEngine,
-} from '../api/completionEngines';
+import {LocalCompletionEngine} from '../api/completionEngines';
 
 import {uiStore, hfStore} from '.';
-import {serverStore} from './ServerStore';
-import {routerStore} from './RouterStore';
 import {chatSessionStore} from './ChatSessionStore';
 import {GenerationSlot, type GenerationLease} from './generationLease';
 import {
@@ -112,8 +106,6 @@ import {
 } from '../utils/deviceCapabilities';
 import {detectThinkingCapability} from '../utils/thinkingCapabilityDetection';
 import {ReasoningCapability} from '../utils/reasoningCapability';
-import {toServerType} from '../utils/serverTypes';
-import {capsMatchBinding, samplerDefaultsFor} from '../utils/remoteCaps';
 import {resolveModelCaps} from '../utils/modelCaps';
 import type {CapabilityEnv, ModelCapabilityView} from '../utils/modelCaps';
 import {t} from '../locales';
@@ -186,11 +178,9 @@ function createRemoteModel(params: {
 }
 
 const answersSession = (
-  caps: RemoteModelCaps | undefined,
-  binding: RemoteSessionBinding,
-): boolean =>
-  capsMatchBinding(caps, binding, binding.modelId) &&
-  caps?.samplerDefaults !== undefined;
+  _caps: RemoteModelCaps | undefined,
+  _binding: RemoteSessionBinding,
+): boolean => false;
 
 const isRegularFile = async (path: string): Promise<boolean> => {
   try {
@@ -1419,27 +1409,7 @@ class ModelStore {
    * prompt, so a grant always arrives after it already failed. A server
    * repointed away from the session's url is skipped: it cannot answer for it.
    */
-  private probeSessionCapsIfUnanswered = (): boolean => {
-    const binding = this.activeRemoteBinding;
-    if (
-      !binding ||
-      answersSession(serverStore.remoteCaps[binding.modelId], binding)
-    ) {
-      return false;
-    }
-    const server = serverStore.servers.find(s => s.id === binding.serverId);
-    if (
-      !server ||
-      server.url !== binding.url ||
-      !profileFor(server.serverType).hasProps
-    ) {
-      return false;
-    }
-    serverStore
-      .fetchRemoteModelCaps(binding.serverId, binding.remoteModelId)
-      .catch(() => {});
-    return true;
-  };
+  private probeSessionCapsIfUnanswered = (): boolean => false;
 
   /**
    * A llama.cpp router proxies GET /props to the model only with autoload on,
@@ -2843,9 +2813,6 @@ class ModelStore {
 
   private get capabilityEnv(): CapabilityEnv {
     return {
-      remoteCaps: serverStore.remoteCaps,
-      listCaps: serverStore.listCaps,
-      binding: this.activeRemoteBinding,
       isMultimodalActive: this.isMultimodalActive,
       activeContextSettings: this.activeContextSettings,
       activeModelId: this.activeModelId,
@@ -2867,11 +2834,7 @@ class ModelStore {
   }
 
   get activeSamplerDefaults(): Samplers | undefined {
-    return samplerDefaultsFor(
-      this.activeModel,
-      serverStore.remoteCaps,
-      this.activeRemoteBinding,
-    );
+    return undefined;
   }
 
   get lastUsedModel(): Model | undefined {
@@ -2910,23 +2873,7 @@ class ModelStore {
    * `models` array.
    */
   get remoteModels(): Model[] {
-    const models: Model[] = [];
-    for (const selected of serverStore.userSelectedModels) {
-      const server = serverStore.servers.find(s => s.id === selected.serverId);
-      if (!server) {
-        continue;
-      }
-      // Use the remote model ID as the display name
-      models.push(
-        createRemoteModel({
-          serverId: selected.serverId,
-          serverName: server.name,
-          remoteModelId: selected.remoteModelId,
-          modelName: selected.remoteModelId,
-        }),
-      );
-    }
-    return models;
+    return [];
   }
 
   setActiveModel(modelId: string) {
@@ -2937,59 +2884,8 @@ class ModelStore {
    * Set a remote model as the active model and create an OpenAI completion engine.
    * Releases any active local context first.
    */
-  setRemoteModel = async (model: Model): Promise<void> => {
-    if (!model.serverId || !model.remoteModelId) {
-      throw new Error('Model is missing remote configuration');
-    }
-
-    this.pendingModelId = model.id;
-
-    // Release any existing context (local or remote)
-    await this.releaseContext();
-
-    const apiKey = await serverStore.getApiKey(model.serverId);
-    const server = serverStore.servers.find(s => s.id === model.serverId);
-    if (!server) {
-      throw new Error('Server not found');
-    }
-
-    const serverType = toServerType(server.serverType);
-    const hasRouter = profileFor(serverType).hasRouter;
-    const binding = {
-      modelId: model.id,
-      serverId: model.serverId,
-      remoteModelId: model.remoteModelId,
-      url: server.url,
-      serverType,
-    };
-    const endpoint = {
-      url: server.url,
-      remoteModelId: model.remoteModelId,
-      apiKey,
-      timeoutMs: server.requestTimeoutMs,
-      serverType,
-    };
-
-    runInAction(() => {
-      this.engine = hasRouter
-        ? new OpenAICompletionEngine(endpoint, {
-            ensureReady: (signal, options) =>
-              routerStore.ensureReady(binding, signal, options),
-          })
-        : new OpenAICompletionEngine(endpoint);
-      this.activeRemoteBinding = binding;
-      this.setActiveModel(model.id);
-      // Do NOT set lastUsedModelId for remote models -- server may be offline on next launch
-    });
-
-    serverStore
-      .fetchRemoteModelCaps(model.serverId, model.remoteModelId, apiKey)
-      .catch(() => {});
-    if (hasRouter) {
-      routerStore
-        .ensureLoaded(model.serverId, model.remoteModelId)
-        .catch(() => {});
-    }
+  setRemoteModel = async (_model: Model): Promise<void> => {
+    throw new Error('Remote models are not supported in NeuroTorq');
   };
 
   /**
@@ -3618,8 +3514,6 @@ class ModelStore {
   recordReasoningObserved = (modelId: string): void => {
     const localModel = this.models.find(m => m.id === modelId);
     if (!localModel) {
-      // Not a persisted local model → remote; delegate to ServerStore.
-      serverStore.recordRemoteReasoningObserved(modelId);
       return;
     }
     const existing = localModel.reasoning;
@@ -3645,7 +3539,6 @@ class ModelStore {
   setReasoningOverride = (modelId: string, cap: ReasoningCapability): void => {
     const localModel = this.models.find(m => m.id === modelId);
     if (!localModel) {
-      serverStore.setRemoteReasoningOverride(modelId, cap);
       return;
     }
     runInAction(() => {

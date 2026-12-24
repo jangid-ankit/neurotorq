@@ -8,8 +8,6 @@ import {Slider} from '../../components/libraryViews';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {Text, Button, Card, ActivityIndicator, Icon} from 'react-native-paper';
 
-import {submitBenchmark} from '../../api/benchmark';
-
 import {Menu, Dialog, Checkbox} from '../../components';
 
 import {useTheme} from '../../hooks';
@@ -240,52 +238,6 @@ export const BenchmarkScreen: React.FC = observer(() => {
     setDeviceInfo(info);
   }, []);
 
-  const handleShareResult = async (result: BenchmarkResult) => {
-    if (!deviceInfo) {
-      throw new Error('Device information not available');
-    }
-    if (result.submitted) {
-      throw new Error('This benchmark has already been submitted');
-    }
-    try {
-      const response = await submitBenchmark(deviceInfo, result);
-      console.log('Benchmark submitted successfully:', response);
-      benchmarkStore.markAsSubmitted(result.uuid);
-    } catch (error) {
-      console.error('Failed to submit benchmark:', error);
-      throw error;
-    }
-  };
-
-  const handleSharePress = async (result: BenchmarkResult) => {
-    if (!uiStore.benchmarkShareDialog.shouldShow) {
-      await handleShareResult(result);
-      return;
-    }
-    setPendingShareResult(result);
-    setShowShareDialog(true);
-  };
-
-  const handleConfirmShare = async () => {
-    if (dontShowAgain) {
-      uiStore.setBenchmarkShareDialogPreference(false);
-    }
-    setIsSubmitting(true);
-    try {
-      if (pendingShareResult) {
-        await handleShareResult(pendingShareResult);
-      }
-      setShowShareDialog(false);
-      setPendingShareResult(null);
-    } catch (error) {
-      setShareError(
-        error instanceof Error ? error.message : 'Failed to share benchmark',
-      );
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
   const getMaxPPValue = () => {
     if (!modelStore.activeContextSettings) {
       return BENCHMARK_PARAMS_METADATA.pp.validation.max;
@@ -446,96 +398,6 @@ export const BenchmarkScreen: React.FC = observer(() => {
     </View>
   );
 
-  const renderShareDialog = () => (
-    <Dialog
-      testID="share-benchmark-dialog"
-      visible={showShareDialog}
-      onDismiss={() => {
-        setShowShareDialog(false);
-        setPendingShareResult(null);
-      }}
-      title={l10n.benchmark.dialogs.shareResults.title}
-      scrollable
-      actions={[
-        {
-          testID: 'share-benchmark-dialog-cancel-button',
-          label: l10n.benchmark.buttons.cancel,
-          onPress: () => {
-            setShowShareDialog(false);
-            setPendingShareResult(null);
-            setShareError(null);
-          },
-          disabled: isSubmitting,
-        },
-        {
-          testID: 'share-benchmark-dialog-confirm-button',
-          label: isSubmitting
-            ? l10n.benchmark.buttons.sharing
-            : l10n.benchmark.buttons.share,
-          onPress: handleConfirmShare,
-          mode: 'contained',
-          loading: isSubmitting,
-          disabled: isSubmitting,
-        },
-      ]}>
-      <Text variant="bodyMedium" style={styles.dialogSection}>
-        {l10n.benchmark.dialogs.shareResults.sharedDataTitle}
-      </Text>
-      <View style={styles.dialogList}>
-        <Text variant="bodyMedium">
-          {l10n.benchmark.dialogs.shareResults.deviceAndModelInfo}
-        </Text>
-        <Text variant="bodyMedium">
-          {l10n.benchmark.dialogs.shareResults.performanceMetrics}
-        </Text>
-      </View>
-
-      <Button
-        testID="share-benchmark-dialog-view-raw-data-button"
-        mode="text"
-        onPress={() => setShowDetails(!showDetails)}
-        icon={showDetails ? 'chevron-up' : 'chevron-down'}
-        style={styles.detailsButton}>
-        {showDetails
-          ? l10n.benchmark.buttons.hideRawData
-          : l10n.benchmark.buttons.viewRawData}
-      </Button>
-
-      {showDetails && pendingShareResult && deviceInfo && (
-        <View
-          testID="share-benchmark-dialog-raw-data-container"
-          style={styles.detailsContainer}>
-          <Text variant="bodySmall" style={styles.codeBlock}>
-            {JSON.stringify(
-              {
-                deviceInfo,
-                benchmark: pendingShareResult,
-              },
-              null,
-              2,
-            )}
-          </Text>
-        </View>
-      )}
-
-      {shareError && <Text style={styles.errorText}>{shareError}</Text>}
-
-      <View style={styles.checkboxContainer}>
-        <Checkbox
-          testID="dont-show-again-checkbox"
-          checked={dontShowAgain}
-          onPress={() => setDontShowAgain(!dontShowAgain)}
-        />
-        <Text
-          variant="bodySmall"
-          style={styles.checkboxLabel}
-          onPress={() => setDontShowAgain(!dontShowAgain)}>
-          {l10n.benchmark.dialogs.shareResults.dontShowAgain}
-        </Text>
-      </View>
-    </Dialog>
-  );
-
   return (
     <SafeAreaView style={styles.container} edges={['bottom']}>
       <ScrollView style={styles.scrollView}>
@@ -632,7 +494,6 @@ export const BenchmarkScreen: React.FC = observer(() => {
                     <BenchResultCard
                       result={result}
                       onDelete={handleDeleteResult}
-                      onShare={handleSharePress}
                     />
                   </View>
                 ))}
@@ -675,8 +536,6 @@ export const BenchmarkScreen: React.FC = observer(() => {
               ]}>
               <Text>{l10n.benchmark.dialogs.clearAllResults.message}</Text>
             </Dialog>
-
-            {renderShareDialog()}
           </Card.Content>
         </Card>
       </ScrollView>
