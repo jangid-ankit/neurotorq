@@ -14,5 +14,4 @@ export * from './SearchProviderStore';
 export * from './PurchaseStore';
 export * from './VoiceModeStore';
 export * from './LocalApiServerStore';
-export * from './ModelSwitcherStore';
 export {telemetryStore} from '../telemetry/TelemetryStore';

@@ -3,38 +3,28 @@ import {Pressable, StyleSheet, Text, View} from 'react-native';
 import {observer} from 'mobx-react';
 import {useNavigation} from '@react-navigation/native';
 
-import {modelSwitcherStore} from '../../store/ModelSwitcherStore';
+import {modelStore} from '../../store';
 import {telemetryStore} from '../../telemetry/TelemetryStore';
 import {ROUTES} from '../../utils/navigationConstants';
 import {colors, monoFont} from '../../screens/NeuroTorq/theme';
 
 /**
- * Compact live telemetry & router strip rendered cleanly BELOW ChatHeader
- * (never behind the Dynamic Island).
+ * Compact live telemetry & status strip rendered cleanly BELOW ChatHeader.
  * - Tap telemetry readout -> Live Ride dashboard
- * - Tap model/fuel pills -> Power & Router Lab
+ * - Tap fuel/model pills -> Models tab
  */
 export const LiveBikeBar: React.FC = observer(() => {
   const navigation = useNavigation<any>();
   const connected = Boolean(telemetryStore.connectedDeviceId);
   const latest = telemetryStore.ringBuffer.getLatest();
   const snap = telemetryStore.liveSnapshot;
-  const routeBadge =
-    modelSwitcherStore.lastTier === 'deterministic'
-      ? 'FAST'
-      : modelSwitcherStore.lastTier === '350m'
-        ? '350M'
-        : modelSwitcherStore.lastTier === '1.7b'
-          ? '1.7B'
-          : modelSwitcherStore.strategy === 'dual-resident'
-            ? 'DUAL'
-            : 'SWAP';
+  const hasModel = Boolean(modelStore.context && modelStore.activeModel);
 
   const openRide = () => {
     navigation.navigate(ROUTES.RIDE);
   };
-  const openPowerLab = () => {
-    navigation.navigate(ROUTES.POWER_LAB);
+  const openModels = () => {
+    navigation.navigate(ROUTES.MODELS);
   };
 
   return (
@@ -79,9 +69,9 @@ export const LiveBikeBar: React.FC = observer(() => {
 
       <Pressable
         style={styles.right}
-        onPress={openPowerLab}
+        onPress={openModels}
         accessibilityRole="button"
-        accessibilityLabel="Open Power and Router Lab">
+        accessibilityLabel="Open Models screen">
         {snap.milOn ? (
           <View style={[styles.badge, styles.milBadge]}>
             <Text style={styles.badgeText}>MIL</Text>
@@ -92,8 +82,8 @@ export const LiveBikeBar: React.FC = observer(() => {
             {telemetryStore.fuelModelMode === 'ols' ? 'OLS' : 'SD'}
           </Text>
         </View>
-        <View style={[styles.badge, styles.routeBadge]}>
-          <Text style={styles.badgeText}>{routeBadge}</Text>
+        <View style={[styles.badge, hasModel && styles.modelBadge]}>
+          <Text style={styles.badgeText}>{hasModel ? 'LLM' : 'NO LLM'}</Text>
         </View>
       </Pressable>
     </View>
@@ -148,7 +138,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.border,
   },
-  routeBadge: {
+  modelBadge: {
     borderColor: colors.accent,
   },
   milBadge: {

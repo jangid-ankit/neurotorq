@@ -25,15 +25,7 @@ import {
   ServerDetailsSheet,
 } from '../../components';
 
-import {
-  uiStore,
-  modelStore,
-  modelSwitcherStore,
-  hfStore,
-  UIStore,
-  serverStore,
-} from '../../store';
-import {RouterSlotsPanel} from '../../components/RouterSlotsPanel/RouterSlotsPanel';
+import {uiStore, modelStore, hfStore, UIStore, serverStore} from '../../store';
 
 import {L10nContext} from '../../utils';
 import {Model, ModelOrigin} from '../../utils/types';
@@ -410,17 +402,9 @@ export const ModelsScreen: React.FC = observer(() => {
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.listContainer}
-        ListHeaderComponent={
-          <View style={{marginBottom: 14}}>
-            <RouterSlotsPanel
-              showModelPickerList={false}
-              showQuickToggles={false}
-            />
-          </View>
-        }
         data={flatListModels}
         keyExtractor={item => item.type}
-        extraData={`${activeModelId}:${modelSwitcherStore.tinyLoadedModelId ?? ''}:${modelSwitcherStore.strategy}:${modelSwitcherStore.isTinyContextLoading}`}
+        extraData={activeModelId}
         renderItem={renderGroupHeader}
         refreshControl={
           <RefreshControl

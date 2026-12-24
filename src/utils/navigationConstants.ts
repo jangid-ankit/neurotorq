@@ -3,7 +3,6 @@ export const ROUTES = {
   // NeuroTorq merged routes
   RIDE: 'Ride',
   SCANNER: 'OBD2 Scanner',
-  POWER_LAB: 'Power & Router Lab',
 
   // Main app routes
   CHAT: 'Chat',

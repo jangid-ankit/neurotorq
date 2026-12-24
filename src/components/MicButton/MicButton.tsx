@@ -19,6 +19,8 @@ import {styles} from './styles';
 interface MicButtonProps {
   /** Start a voice capture. */
   onStart: () => void;
+  /** Optional stop handler: when provided, press-and-hold records and release sends to ASR. */
+  onStop?: () => void;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -27,11 +29,12 @@ interface MicButtonProps {
  *
  * Self-gates: renders `null` when the ASR availability gate is closed. When
  * the gate is open but the in-use tier is not installed, a press opens
- * `MicSetupSheet` in place instead of recording. When ready, a tap starts a
- * capture; the composer then shows `VoiceRecordingBar`.
+ * `MicSetupSheet` in place instead of recording. When ready, holding the
+ * button records audio and releasing sends it to Whisper ASR (or falls back
+ * to tap-to-start when `onStop` is omitted).
  */
 export const MicButton: React.FC<MicButtonProps> = observer(
-  ({onStart, style}) => {
+  ({onStart, onStop, style}) => {
     const theme = useTheme();
     const l10n = useContext(L10nContext);
     const [setupOpen, setSetupOpen] = useState(false);
@@ -53,7 +56,9 @@ export const MicButton: React.FC<MicButtonProps> = observer(
         {asrStore.isSelectedTierReady ? (
           <Pressable
             style={[styles.button, style]}
-            onPress={onStart}
+            onPress={onStop ? undefined : onStart}
+            onPressIn={onStop ? onStart : undefined}
+            onPressOut={onStop}
             disabled={asrStore.captureState === 'requesting_perm'}
             accessibilityRole="button"
             accessibilityLabel={l10n.voiceInput.micLabel}

@@ -19,11 +19,6 @@ import {PalSheet} from '../../components/PalsSheets';
 
 import {useChatSession, useVoiceMode} from '../../hooks';
 import {usePendingMessage} from '../../hooks/useDeepLinking';
-import {
-  onMediaButtonPress,
-  startMediaButtonListener,
-  stopMediaButtonListener,
-} from '../../native/mediaButton';
 import {Pal} from '../../types/pal';
 
 import {
@@ -102,29 +97,7 @@ export const ChatScreen: React.FC = observer(() => {
       stop: () => handleStopPress(),
     },
   });
-  const {tapCloud, toggleMute, end, dismissSheet, requestEntry} = voiceMode;
-  const earpodsTriggerEnabled = voiceModeStore.earpodsTriggerEnabled;
-  React.useEffect(() => {
-    if (!earpodsTriggerEnabled) {
-      stopMediaButtonListener();
-      return;
-    }
-    startMediaButtonListener();
-    const unsubscribe = onMediaButtonPress(() => {
-      if (voiceModeStore.phase === 'closed') {
-        requestEntry({
-          openModelPicker: () => {},
-          focusInput: () => {},
-        });
-      } else {
-        tapCloud();
-      }
-    });
-    return () => {
-      unsubscribe();
-      stopMediaButtonListener();
-    };
-  }, [earpodsTriggerEnabled, requestEntry, tapCloud]);
+  const {tapCloud, toggleMute, end, dismissSheet} = voiceMode;
   React.useEffect(() => {
     if (isVideoPal) {
       end();

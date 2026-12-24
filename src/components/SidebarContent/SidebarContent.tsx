@@ -570,13 +570,6 @@ export const SidebarContent: React.FC<DrawerContentComponentProps> = observer(
               testID="drawer-item-scanner"
             />
             <Drawer.Item
-              label="Power & Router Lab"
-              icon="lightning-bolt"
-              onPress={() => navigateTo(ROUTES.POWER_LAB)}
-              style={styles.menuDrawerItem}
-              testID="drawer-item-power-lab"
-            />
-            <Drawer.Item
               label={l10n.components.sidebarContent.menuItems.models}
               icon={() => <ModelIcon stroke={theme.colors.primary} />}
               onPress={() => navigateTo(ROUTES.MODELS)}

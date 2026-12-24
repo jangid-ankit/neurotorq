@@ -3,7 +3,7 @@ import {Pressable, StyleSheet, Text, View} from 'react-native';
 import {observer} from 'mobx-react';
 import {useFocusEffect} from '@react-navigation/native';
 
-import {modelSwitcherStore} from '../../store/ModelSwitcherStore';
+import {modelStore} from '../../store';
 import {estimateSweepHz} from '../../telemetry/tieredPoller';
 import {telemetryStore} from '../../telemetry/TelemetryStore';
 import {LiveRideValues, RideScreen} from './RideScreen';
@@ -64,7 +64,9 @@ export const NeuroTorqRideTab: React.FC = observer(() => {
     telemetryStore.setPidMode(pid, cur === 'fast' ? 'slow' : 'fast');
   };
 
-  const handleApplyPreset = (preset: 'core3' | 'core4' | 'allFast' | 'none') => {
+  const handleApplyPreset = (
+    preset: 'core3' | 'core4' | 'allFast' | 'none',
+  ) => {
     for (const pid of telemetryStore.supportedPids) {
       if (preset === 'none') {
         telemetryStore.setPidMode(pid, 'off');
@@ -98,9 +100,11 @@ export const NeuroTorqRideTab: React.FC = observer(() => {
   return (
     <View style={styles.root}>
       <View style={styles.pillBar}>
-        <Text style={styles.pillText}>
-          LLM: {modelSwitcherStore.strategy.toUpperCase()} (
-          {modelSwitcherStore.lastTier ?? 'idle'})
+        <Text numberOfLines={1} style={[styles.pillText, styles.pillFlex]}>
+          LLM:{' '}
+          {modelStore.context
+            ? (modelStore.activeModel?.name ?? 'loaded')
+            : 'none'}
         </Text>
         <Text style={styles.pillText}>
           Fuel:{' '}
@@ -184,6 +188,9 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontSize: 11,
     fontFamily: monoFont,
+  },
+  pillFlex: {
+    flexShrink: 1,
   },
   mockBtn: {
     paddingHorizontal: 8,

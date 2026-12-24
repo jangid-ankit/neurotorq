@@ -31,12 +31,7 @@ import {useTheme, useMemoryCheck, useStorageCheck} from '../../../hooks';
 
 import {createStyles} from './styles';
 
-import {
-  uiStore,
-  modelStore,
-  modelSwitcherStore,
-  serverStore,
-} from '../../../store';
+import {uiStore, modelStore, serverStore} from '../../../store';
 import {t} from '../../../locales';
 
 import {
@@ -128,14 +123,9 @@ export const ModelCard: React.FC<ModelCardProps> = observer(
       },
     );
 
-    const isMainActive = activeModelId === model.id;
-    const isTinyActive =
-      (modelSwitcherStore?.isTinyLoaded(model.id) ?? false);
-    const isActiveModel = isMainActive || isTinyActive;
+    const isActiveModel = activeModelId === model.id;
     const isModelLoadingNow =
-      modelSwitcherStore?.isModelLoading(model.id) ??
-      (modelStore.isContextLoading && modelStore.loadingModel?.id === model.id);
-    const slotRole = modelSwitcherStore?.getModelSlotRole(model.id) ?? null;
+      modelStore.isContextLoading && modelStore.loadingModel?.id === model.id;
     const isDraftOnly = isDraftOnlyModel(model);
     const isDownloaded = model.isDownloaded;
     const isDownloading = modelStore.isDownloading(model.id);
@@ -631,14 +621,11 @@ export const ModelCard: React.FC<ModelCardProps> = observer(
 
       const handlePress = async () => {
         if (isActiveModel) {
-          await modelSwitcherStore.unloadModelCard(model);
+          await modelStore.manualReleaseContext();
         } else {
           try {
-            await modelSwitcherStore.loadModelCard(model);
-            if (
-              modelSwitcherStore.strategy === 'single-swap' &&
-              uiStore.autoNavigatetoChat
-            ) {
+            await modelStore.initContext(model);
+            if (uiStore.autoNavigatetoChat) {
               navigation.navigate('Chat');
             }
           } catch (e) {
@@ -816,7 +803,6 @@ export const ModelCard: React.FC<ModelCardProps> = observer(
                     />
                     <Text style={styles.sizeInfoText}>
                       {getModelSizeString(model, isActiveModel, l10n)}
-                      {slotRole ? ` · ${slotRole.toUpperCase()}` : ''}
                     </Text>
                   </View>
                 )}

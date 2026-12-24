@@ -1,13 +1,24 @@
 import React, {useCallback, useEffect, useMemo, useRef} from 'react';
-import {Dimensions, Keyboard, Pressable, StyleSheet, View} from 'react-native';
+import {
+  ActivityIndicator,
+  Dimensions,
+  Keyboard,
+  Pressable,
+  StyleSheet,
+  View,
+} from 'react-native';
 import {observer} from 'mobx-react';
 import {Text} from 'react-native-paper';
 import BottomSheet, {BottomSheetScrollView} from '@gorhom/bottom-sheet';
 
 import {CustomBackdrop} from '../Sheet/CustomBackdrop';
-import {RouterSlotsPanel} from '../RouterSlotsPanel/RouterSlotsPanel';
 import {CloseIcon} from '../../assets/icons';
-import {chatSessionStore, palStore} from '../../store';
+import {
+  chatSessionStore,
+  modelStore,
+  palStore,
+  telemetryStore,
+} from '../../store';
 import {colors, monoFont} from '../../screens/NeuroTorq/theme';
 import type {Pal} from '../../types/pal';
 
@@ -21,10 +32,8 @@ interface ChatPalModelPickerSheetProps {
 }
 
 /**
- * Unified dark NeuroTorq Models & Router sheet.
- * - Memoized snapPoints & backdrop prevent accidental auto-close when switching modes.
- * - Explicit dark background ensures crisp contrast for all titles and badges.
- * - Manual close only (pan down or tap ×).
+ * Lean dark NeuroTorq Models & Assistant sheet.
+ * One model is loaded in RAM at a time via modelStore.
  */
 export const ChatPalModelPickerSheet = observer(
   ({
@@ -60,6 +69,13 @@ export const ChatPalModelPickerSheet = observer(
       ? assistants.find(p => p.id === activePalId)
       : undefined;
 
+    const downloadedModels = modelStore.availableModels.filter(
+      m => m.isDownloaded,
+    );
+    const activeModelId = modelStore.activeModelId;
+    const isLoading = modelStore.isContextLoading;
+    const loadingModelId = modelStore.loadingModel?.id;
+
     const handleSelectAssistant = (palId: string | undefined) => {
       chatSessionStore.setActivePal(palId).catch(() => {});
     };
@@ -89,18 +105,18 @@ export const ChatPalModelPickerSheet = observer(
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}>
           <View style={styles.header}>
-            <Text style={styles.title}>Models &amp; Router</Text>
+            <Text style={styles.title}>Model &amp; Assistant</Text>
             <Pressable
               onPress={onClose}
               accessibilityRole="button"
-              accessibilityLabel="Close Models and Router"
+              accessibilityLabel="Close Model and Assistant picker"
               hitSlop={10}
               style={styles.closeBtn}>
               <CloseIcon stroke={colors.text} width={18} height={18} />
             </Pressable>
           </View>
 
-          <View style={styles.assistantCard}>
+          <View style={styles.card}>
             <View style={styles.assistantHeader}>
               <Text style={styles.sectionLabel}>ACTIVE ASSISTANT</Text>
               {activePal && onPalSettingsSelect ? (
@@ -132,7 +148,6 @@ export const ChatPalModelPickerSheet = observer(
               </Pressable>
               {assistants.map(pal => {
                 const selected = pal.id === activePalId;
-                const dotColor = pal.color?.[0] ?? colors.accent;
                 return (
                   <Pressable
                     key={pal.id}
@@ -145,7 +160,7 @@ export const ChatPalModelPickerSheet = observer(
                     <View
                       style={[
                         styles.assistantDot,
-                        {backgroundColor: selected ? '#FFFFFF' : dotColor},
+                        selected && styles.assistantDotActive,
                       ]}
                     />
                     <Text
@@ -167,7 +182,83 @@ export const ChatPalModelPickerSheet = observer(
             ) : null}
           </View>
 
-          <RouterSlotsPanel showModelPickerList showQuickToggles />
+          <View style={styles.toggleRow}>
+            <Text style={styles.toggleLabel}>
+              Fuel Model:{' '}
+              {telemetryStore.fuelModelMode === 'ols'
+                ? 'OLS (CB350RS)'
+                : 'Speed-Density'}
+            </Text>
+            <Pressable
+              style={styles.pillToggle}
+              onPress={() =>
+                telemetryStore.setFuelModelMode(
+                  telemetryStore.fuelModelMode === 'ols'
+                    ? 'speed-density'
+                    : 'ols',
+                )
+              }>
+              <Text style={styles.pillToggleText}>
+                Use {telemetryStore.fuelModelMode === 'ols' ? 'SD' : 'OLS'}
+              </Text>
+            </Pressable>
+          </View>
+
+          <Text style={styles.sectionLabel}>
+            LOCAL MODELS (1 IN RAM AT A TIME)
+          </Text>
+          {downloadedModels.length === 0 ? (
+            <Text style={styles.empty}>
+              No models downloaded yet. Download a model from the Models tab.
+            </Text>
+          ) : (
+            downloadedModels.map(m => {
+              const isLoaded = Boolean(
+                modelStore.context && activeModelId === m.id,
+              );
+              const isModelLoading = isLoading && loadingModelId === m.id;
+              return (
+                <View
+                  key={m.id}
+                  style={[styles.modelRow, isLoaded && styles.modelRowLoaded]}>
+                  <View style={styles.modelMeta}>
+                    <Text numberOfLines={1} style={styles.modelName}>
+                      {m.name}
+                    </Text>
+                    <Text style={styles.modelSub}>
+                      {isModelLoading
+                        ? 'Loading into RAM…'
+                        : isLoaded
+                          ? '● Loaded in RAM'
+                          : 'Unloaded'}
+                    </Text>
+                  </View>
+                  <Pressable
+                    disabled={isLoading}
+                    style={[
+                      styles.actionBtn,
+                      isLoaded && styles.actionBtnDanger,
+                      isLoading && !isModelLoading && styles.actionBtnDisabled,
+                    ]}
+                    onPress={() => {
+                      if (isLoaded) {
+                        modelStore.manualReleaseContext().catch(() => {});
+                      } else {
+                        modelStore.initContext(m).catch(() => {});
+                      }
+                    }}>
+                    {isModelLoading ? (
+                      <ActivityIndicator size="small" color={colors.warning} />
+                    ) : (
+                      <Text style={styles.actionText}>
+                        {isLoaded ? 'Unload' : 'Load'}
+                      </Text>
+                    )}
+                  </Pressable>
+                </View>
+              );
+            })
+          )}
         </BottomSheetScrollView>
       </BottomSheet>
     );
@@ -212,7 +303,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  assistantCard: {
+  card: {
     backgroundColor: colors.surface,
     borderRadius: 12,
     padding: 10,
@@ -230,6 +321,7 @@ const styles = StyleSheet.create({
     fontSize: 10.5,
     fontWeight: '700',
     fontFamily: monoFont,
+    marginTop: 2,
   },
   editBtn: {
     paddingHorizontal: 10,
@@ -269,6 +361,10 @@ const styles = StyleSheet.create({
     width: 7,
     height: 7,
     borderRadius: 4,
+    backgroundColor: colors.accent,
+  },
+  assistantDotActive: {
+    backgroundColor: '#FFFFFF',
   },
   assistantChipText: {
     color: colors.textMuted,
@@ -283,4 +379,60 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     lineHeight: 16,
   },
+  toggleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: colors.surface,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  toggleLabel: {color: colors.text, fontSize: 13, fontWeight: '500'},
+  pillToggle: {
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    backgroundColor: colors.accentSoft,
+  },
+  pillToggleText: {color: colors.accent, fontSize: 11, fontWeight: '700'},
+  empty: {color: colors.textMuted, fontSize: 12, lineHeight: 18},
+  modelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: colors.surface,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderWidth: 1,
+    borderColor: colors.border,
+    gap: 8,
+  },
+  modelRowLoaded: {
+    borderColor: colors.success,
+  },
+  modelMeta: {flex: 1},
+  modelName: {color: colors.text, fontSize: 13, fontWeight: '600'},
+  modelSub: {color: colors.textMuted, fontSize: 11, marginTop: 1},
+  actionBtn: {
+    minWidth: 64,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 7,
+    backgroundColor: colors.accentSoft,
+    borderWidth: 1,
+    borderColor: colors.accent,
+    alignItems: 'center',
+  },
+  actionBtnDanger: {
+    backgroundColor: colors.dangerSoft,
+    borderColor: colors.danger,
+  },
+  actionBtnDisabled: {
+    opacity: 0.45,
+  },
+  actionText: {color: colors.text, fontSize: 11, fontWeight: '700'},
 });

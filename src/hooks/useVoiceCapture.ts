@@ -41,6 +41,8 @@ export function useVoiceCapture(
   const {onTranscript} = options;
 
   const recordingRef = useRef(false);
+  // Tracks a release/stop received while permission or audio init is still running.
+  const stopRequestedRef = useRef(false);
   // Only the instance that started the capture cancels it on unmount.
   const ownsCaptureRef = useRef(false);
   // Bumped by start, cancel and unmount; work from an older session drops its
@@ -194,6 +196,7 @@ export function useVoiceCapture(
       return;
     }
     const session = ++sessionRef.current;
+    stopRequestedRef.current = false;
     asrStore.setCaptureState('requesting_perm');
     ownsCaptureRef.current = true;
     when(
@@ -292,6 +295,11 @@ export function useVoiceCapture(
       });
       AudioRecord.start();
       asrStore.setCaptureState('recording');
+      if (stopRequestedRef.current) {
+        stopRequestedRef.current = false;
+        finish(session).catch(() => {});
+        return;
+      }
       maxTimerRef.current = setTimeout(() => {
         // Reaching the cap ends capture as if the user tapped stop.
         finish(session).catch(() => {});
@@ -309,11 +317,17 @@ export function useVoiceCapture(
   startRef.current = start;
 
   const stop = useCallback(() => {
-    finish(sessionRef.current).catch(() => {});
+    if (recordingRef.current) {
+      stopRequestedRef.current = false;
+      finish(sessionRef.current).catch(() => {});
+    } else if (asrStore.captureState === 'requesting_perm') {
+      stopRequestedRef.current = true;
+    }
   }, [finish]);
 
   const cancel = useCallback(() => {
     sessionRef.current++;
+    stopRequestedRef.current = false;
     if (recordingRef.current) {
       teardownCapture();
     }

@@ -4,7 +4,7 @@ import {observer} from 'mobx-react';
 import {Text} from 'react-native-paper';
 
 import {styles} from './styles';
-import {chatSessionStore, modelStore, modelSwitcherStore} from '../../store';
+import {chatSessionStore, modelStore} from '../../store';
 import {colors} from '../../screens/NeuroTorq/theme';
 import {L10nContext} from '../../utils';
 
@@ -15,59 +15,18 @@ export const ChatHeaderTitle: React.FC = observer(() => {
     session => session.id === activeSessionId,
   );
 
-  const strategy = modelSwitcherStore.strategy;
-  const tinyLoaded = modelSwitcherStore.isTinyLoaded();
-  const tinyLoading = modelSwitcherStore.isTinyContextLoading;
-  const mainLoaded = modelSwitcherStore.isMainLoaded();
-  const mainLoading = modelStore.isContextLoading;
-  const anyLoading = tinyLoading || mainLoading;
+  const isLoading = modelStore.isContextLoading;
+  const isLoaded = Boolean(modelStore.context && modelStore.activeModelId);
 
   let subtitle = 'No model loaded';
   let dotColor = colors.textMuted;
 
-  if (tinyLoading) {
-    const name =
-      modelStore.availableModels.find(
-        m => m.id === modelSwitcherStore.tinyLoadingModelId,
-      )?.name ?? 'fast model';
-    subtitle = `Loading ${name}…`;
-    dotColor = colors.warning;
-  } else if (mainLoading) {
+  if (isLoading) {
     subtitle = `Loading ${modelStore.loadingModel?.name ?? 'model'}…`;
     dotColor = colors.warning;
-  } else if (strategy === 'dual-resident') {
-    if (tinyLoaded && mainLoaded) {
-      subtitle = 'Dual · Fast + Smart loaded';
-      dotColor = colors.success;
-    } else if (tinyLoaded) {
-      subtitle = 'Dual · Fast loaded (Smart idle)';
-      dotColor = colors.warning;
-    } else if (mainLoaded) {
-      subtitle = 'Dual · Smart loaded (Fast idle)';
-      dotColor = colors.warning;
-    } else {
-      subtitle = 'Dual · No slots loaded';
-      dotColor = colors.textMuted;
-    }
-  } else if (strategy === 'single-swap') {
-    subtitle = mainLoaded
-      ? `Swap · ${modelStore.activeModel?.name ?? 'Model'}`
-      : 'Swap · No model loaded';
-    dotColor = mainLoaded ? colors.accent : colors.textMuted;
-  } else if (strategy === 'force-350m') {
-    const tiny = modelSwitcherStore.resolvedTinyModel;
-    const loaded = tiny ? modelSwitcherStore.isModelLoaded(tiny.id) : false;
-    subtitle = loaded
-      ? `Fast · ${tiny?.name ?? '≤1B'}`
-      : `Fast · ${tiny?.name ?? 'No ≤1B'} (unloaded)`;
-    dotColor = loaded ? colors.success : colors.textMuted;
-  } else if (strategy === 'force-1.7b') {
-    const main = modelSwitcherStore.resolvedMainModel;
-    const loaded = main ? modelSwitcherStore.isModelLoaded(main.id) : false;
-    subtitle = loaded
-      ? `Smart · ${main?.name ?? '>1B'}`
-      : `Smart · ${main?.name ?? 'No >1B'} (unloaded)`;
-    dotColor = loaded ? colors.accent : colors.textMuted;
+  } else if (isLoaded) {
+    subtitle = modelStore.activeModel?.name ?? 'Model loaded';
+    dotColor = colors.success;
   }
 
   return (
@@ -76,12 +35,15 @@ export const ChatHeaderTitle: React.FC = observer(() => {
         {activeSession?.title || l10n.components.chatHeaderTitle.defaultTitle}
       </Text>
       <View style={localStyles.subtitleRow}>
-        {anyLoading ? (
+        {isLoading ? (
           <ActivityIndicator size={10} color={colors.warning} />
         ) : (
           <View style={[localStyles.dot, {backgroundColor: dotColor}]} />
         )}
-        <Text numberOfLines={1} variant="bodySmall" style={localStyles.subtitle}>
+        <Text
+          numberOfLines={1}
+          variant="bodySmall"
+          style={localStyles.subtitle}>
           {subtitle}
         </Text>
       </View>

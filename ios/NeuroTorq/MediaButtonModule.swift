@@ -59,7 +59,7 @@ class MediaButtonModule: RCTEventEmitter {
 
         MPNowPlayingInfoCenter.default().nowPlayingInfo = [
           MPMediaItemPropertyTitle: "NeuroTorq Voice Ready",
-          MPMediaItemPropertyArtist: "Press EarPods button to talk",
+          MPMediaItemPropertyArtist: "Click EarPods button to record / stop",
           MPNowPlayingInfoPropertyPlaybackRate: 1.0,
         ]
 

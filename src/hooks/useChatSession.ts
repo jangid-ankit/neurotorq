@@ -9,14 +9,12 @@ import {L10nContext} from '../utils';
 import {
   chatSessionStore,
   modelStore,
-  modelSwitcherStore,
   NEW_SESSION_TITLE,
   palStore,
   serverStore,
   ttsStore,
   uiStore,
 } from '../store';
-import {LocalCompletionEngine} from '../api/completionEngines';
 import type {GenerationLease} from '../store/generationLease';
 import type {PersistedTurnTimings} from '../utils/completionTypes';
 import {
@@ -66,12 +64,18 @@ import {
 } from '../services/talents';
 import {
   formatRecentRidesForPrompt,
+  formatRecentRidesSummary,
   formatWindowStatsForPrompt,
   isBikeTelemetryQuery,
+  isSimplePastRidesSummaryQuery,
   parseRequestedPastRidesLimit,
   parseRequestedWindowSeconds,
+  tryDeterministicRideAnswer,
 } from '../telemetry/deterministicIntent';
+import {getDevicePowerState} from '../native/powerState';
+import {appendPowerTelemetry} from '../telemetry/powerTelemetryLog';
 import {queryRecentRidesFromDb} from '../telemetry/rideDatabase';
+import {formatLiveSnapshotForPrompt} from '../telemetry/rollingAggregator';
 import {telemetryStore} from '../telemetry/TelemetryStore';
 import {DEFAULT_NEUROTORQ_SYSTEM_PROMPT} from '../store/PalStore';
 import {
@@ -862,13 +866,27 @@ export const useChatSession = (
       return;
     }
 
-    // 1) Power-balanced routing: zero-LLM deterministic fast-path first,
-    //    then LFM2.5-350M vs LFM3-1.7B (single-swap or dual-resident).
-    const routeDecision = await modelSwitcherStore.routeQuery(message.text);
-    if (
-      routeDecision.tier === 'deterministic' &&
-      routeDecision.deterministicText
-    ) {
+    // 1) Zero-LLM deterministic fast-path for instant live sensor queries
+    //    and simple saved-ride summaries. No router or low-power mode controls.
+    let deterministicText: string | null = null;
+    let deterministicReason = '';
+    if (isSimplePastRidesSummaryQuery(message.text)) {
+      const limit = parseRequestedPastRidesLimit(message.text) ?? 5;
+      const rides = await queryRecentRidesFromDb(limit);
+      deterministicText = formatRecentRidesSummary(rides);
+      deterministicReason = `fast-path:past_rides(${rides.length})`;
+    } else {
+      const hit = tryDeterministicRideAnswer(
+        message.text,
+        telemetryStore.liveSnapshot,
+      );
+      if (hit) {
+        deterministicText = hit.text;
+        deterministicReason = `fast-path:${hit.intent}`;
+      }
+    }
+
+    if (deterministicText) {
       const t0 = Date.now();
       const userMsg: MessageType.Text = {
         author: user,
@@ -888,36 +906,40 @@ export const useChatSession = (
         author: assistant,
         createdAt: Date.now(),
         id: replyId,
-        text: routeDecision.deterministicText,
+        text: deterministicText,
         type: 'text',
         metadata: {
           conversationId: conversationIdRef.current,
           copyable: true,
           neurotorqModelName: 'FAST · Live Sensor',
           neurotorqTier: 'deterministic',
-          neurotorqReason: routeDecision.reason,
+          neurotorqReason: deterministicReason,
           neurotorqSwapMs: 0,
         },
       };
       await addMessage(replyMsg);
       opts.onTurnCreated?.(replyId);
-      modelSwitcherStore
-        .logTurnMetrics({
-          tier: 'deterministic',
-          modelId: 'deterministic-rules',
-          reason: routeDecision.reason,
-          swapMs: 0,
-          ttftMs: Date.now() - t0,
-          totalMs: Date.now() - t0,
-          promptTokens: 0,
-          completionTokens: 0,
-        })
-        .catch(() => {});
+      const power = await getDevicePowerState();
+      appendPowerTelemetry({
+        timestampMs: Date.now(),
+        routerMode: 'single-model',
+        modelId: 'deterministic-rules',
+        tier: 'deterministic',
+        reason: deterministicReason,
+        swapMs: 0,
+        ttftMs: Date.now() - t0,
+        totalMs: Date.now() - t0,
+        promptTokens: 0,
+        completionTokens: 0,
+        tokPerSec: null,
+        thermalState: power.thermalState,
+        lowPowerMode: power.lowPowerMode,
+        batteryLevel: power.batteryLevel,
+        bleConnected: Boolean(telemetryStore.connectedDeviceId),
+        recording: telemetryStore.isRecording,
+      }).catch(() => {});
       return;
     }
-
-    const {swapMs, useTinyContext} =
-      await modelSwitcherStore.prepareModelForDecision(routeDecision);
 
     const stopsAtSend = stopsBeforeLease.current;
     if (modelStore.isGenerationBusy) {
@@ -930,11 +952,8 @@ export const useChatSession = (
       chatSessionStore.restoreUnsentText(sentFrom, message.text);
       return;
     }
-    if (!lease && !useTinyContext) {
-      await addSystemMessage(l10n.chat.modelNotLoaded);
-      return;
-    }
     if (!lease) {
+      await addSystemMessage(l10n.chat.modelNotLoaded);
       return;
     }
     leaseRef.current = lease;
@@ -974,12 +993,7 @@ export const useChatSession = (
             releaseAwake ??= acquireKeepAwake();
           }
         },
-        swapMs,
-        useTinyContext,
-        routeTier: routeDecision.tier,
-        routeReason: routeDecision.reason,
-        routedModelId:
-          routeDecision.model?.id ?? modelStore.activeModel?.id ?? 'unknown',
+        routedModelId: modelStore.activeModel?.id ?? 'unknown',
       });
     } finally {
       lease.signal.removeEventListener('abort', uiStop);
@@ -999,17 +1013,10 @@ export const useChatSession = (
       stop: () => void;
       isStopped: () => boolean;
       holdAwake: () => void;
-      swapMs?: number;
-      useTinyContext?: boolean;
-      routeTier?: 'deterministic' | '350m' | '1.7b' | 'custom';
-      routeReason?: string;
       routedModelId?: string;
     },
   ): Promise<UndoneSend | undefined> => {
-    const engine =
-      runUi.useTinyContext && modelSwitcherStore.tinyContext
-        ? new LocalCompletionEngine(modelSwitcherStore.tinyContext)
-        : lease.engine;
+    const engine = lease.engine;
     const contextId = modelStore.contextId;
     if (!contextId) {
       await addSystemMessage(l10n.chat.modelNotLoaded);
@@ -1076,10 +1083,9 @@ export const useChatSession = (
     const isBikeQuery = isBikeTelemetryQuery(message.text);
     const ephemeralBlocks: string[] = [];
     if (isBikeQuery) {
-      const liveSuffix = modelSwitcherStore.liveTelemetrySuffix;
-      if (liveSuffix) {
-        ephemeralBlocks.push(liveSuffix);
-      }
+      ephemeralBlocks.push(
+        formatLiveSnapshotForPrompt(telemetryStore.liveSnapshot),
+      );
       const windowSec = parseRequestedWindowSeconds(message.text);
       if (windowSec !== null) {
         ephemeralBlocks.push(
@@ -1250,15 +1256,12 @@ export const useChatSession = (
           stopped: lease.signal.aborted,
           neurotorqMeta: {
             neurotorqModelName:
-              modelStore.availableModels.find(
-                m => m.id === runUi.routedModelId,
-              )?.name ??
-              runUi.routedModelId ??
               modelStore.activeModel?.name ??
+              runUi.routedModelId ??
               'Local LLM',
-            neurotorqTier: runUi.routeTier ?? 'custom',
-            neurotorqReason: runUi.routeReason ?? 'default',
-            neurotorqSwapMs: runUi.swapMs ?? 0,
+            neurotorqTier: 'custom',
+            neurotorqReason: 'single-model',
+            neurotorqSwapMs: 0,
           },
         });
 
@@ -1268,19 +1271,34 @@ export const useChatSession = (
         }
 
         if (event.type === 'run_finished') {
-          modelSwitcherStore
-            .logTurnMetrics({
-              tier: runUi.routeTier ?? 'custom',
-              modelId: runUi.routedModelId ?? 'unknown',
-              reason: runUi.routeReason ?? 'default',
-              swapMs: runUi.swapMs ?? 0,
-              ttftMs: timeToFirstTokenMs.value,
-              totalMs: Date.now() - completionStartTime,
-              promptTokens:
-                (event as any).result?.timings?.prompt_n ?? null,
-              completionTokens:
-                (event as any).result?.timings?.predicted_n ?? null,
-            })
+          const totalMs = Date.now() - completionStartTime;
+          const completionTokens =
+            (event as any).result?.timings?.predicted_n ?? null;
+          const tokPerSec =
+            completionTokens && totalMs > 0
+              ? Math.round((completionTokens / (totalMs / 1000)) * 10) / 10
+              : null;
+          getDevicePowerState()
+            .then(power =>
+              appendPowerTelemetry({
+                timestampMs: Date.now(),
+                routerMode: 'single-model',
+                modelId: runUi.routedModelId ?? 'unknown',
+                tier: 'custom',
+                reason: 'single-model',
+                swapMs: 0,
+                ttftMs: timeToFirstTokenMs.value,
+                totalMs,
+                promptTokens: (event as any).result?.timings?.prompt_n ?? null,
+                completionTokens,
+                tokPerSec,
+                thermalState: power.thermalState,
+                lowPowerMode: power.lowPowerMode,
+                batteryLevel: power.batteryLevel,
+                bleConnected: Boolean(telemetryStore.connectedDeviceId),
+                recording: telemetryStore.isRecording,
+              }),
+            )
             .catch(() => {});
         }
         if (event.type === 'run_failed') {

@@ -26,6 +26,11 @@ import {
 } from '../../assets/icons';
 
 import {useTheme, useVoiceCapture} from '../../hooks';
+import {
+  onMediaButtonPress,
+  startMediaButtonListener,
+  stopMediaButtonListener,
+} from '../../native/mediaButton';
 
 import {createStyles} from './styles';
 
@@ -186,6 +191,43 @@ export const ChatInput = observer(
     const isVoiceCaptureActive =
       asrStore.captureState === 'recording' ||
       asrStore.captureState === 'transcribing';
+
+    const {
+      start: startVoiceCapture,
+      stop: stopVoiceCapture,
+      cancel: cancelVoiceCapture,
+    } = voiceCapture;
+
+    // Wired EarPods center button triggers the composer mic capture directly.
+    // Note: iOS MPRemoteCommandCenter intercepts press-and-hold for Siri and
+    // only exposes discrete click events, so clicks toggle record/stop -> ASR.
+    const earpodsTriggerEnabled = voiceModeStore.earpodsTriggerEnabled;
+    React.useEffect(() => {
+      if (!earpodsTriggerEnabled || !appendTranscript) {
+        stopMediaButtonListener();
+        return;
+      }
+      startMediaButtonListener();
+      const unsubscribe = onMediaButtonPress(() => {
+        if (
+          asrStore.captureState === 'recording' ||
+          asrStore.captureState === 'requesting_perm'
+        ) {
+          stopVoiceCapture();
+        } else if (asrStore.isSelectedTierReady) {
+          startVoiceCapture();
+        }
+      });
+      return () => {
+        unsubscribe();
+        stopMediaButtonListener();
+      };
+    }, [
+      earpodsTriggerEnabled,
+      appendTranscript,
+      startVoiceCapture,
+      stopVoiceCapture,
+    ]);
 
     // VisionCamera removed in NeuroTorq Phase 2; rely on image-picker permission flow.
     const hasPermission = true;
@@ -549,8 +591,8 @@ export const ChatInput = observer(
           {/* Control Bar (Bottom Row) */}
           {isVoiceCaptureActive ? (
             <VoiceRecordingBar
-              onCancel={voiceCapture.cancel}
-              onStop={voiceCapture.stop}
+              onCancel={cancelVoiceCapture}
+              onStop={stopVoiceCapture}
             />
           ) : (
             <View style={styles.controlBar}>
@@ -717,7 +759,8 @@ export const ChatInput = observer(
                   input is unavailable. */}
                 {appendTranscript && (
                   <MicButton
-                    onStart={voiceCapture.start}
+                    onStart={startVoiceCapture}
+                    onStop={stopVoiceCapture}
                     style={styles.micBeforeSend}
                   />
                 )}

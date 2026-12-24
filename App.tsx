@@ -60,7 +60,6 @@ import {
 } from './src/screens';
 import {NeuroTorqRideTab} from './src/screens/NeuroTorq/NeuroTorqRideTab';
 import {NeuroTorqScannerTab} from './src/screens/NeuroTorq/NeuroTorqScannerTab';
-import {PowerLabScreen} from './src/screens/NeuroTorq/PowerLabScreen';
 
 // Check if app is in debug mode
 const isDebugMode = __DEV__;
@@ -175,14 +174,6 @@ const App = observer(() => {
                           options={{
                             headerStyle: styles.headerWithoutDivider,
                             title: 'OBD2 Scanner & Console',
-                          }}
-                        />
-                        <Drawer.Screen
-                          name={ROUTES.POWER_LAB}
-                          component={gestureHandlerRootHOC(PowerLabScreen)}
-                          options={{
-                            headerStyle: styles.headerWithoutDivider,
-                            title: 'Power & Router Lab',
                           }}
                         />
                         <Drawer.Screen
