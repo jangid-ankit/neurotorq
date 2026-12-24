@@ -1,8 +1,29 @@
 import Security
 import XCTest
+@testable import NeuroTorq
 
 final class HondaBTUTests: XCTestCase {
   let select = Data([4])
+
+  func testOnlyExplicitCoreBluetoothRestorationCanResumeASavedRide() {
+    let id = UUID()
+    let ours = [HondaBTUManager.restorationID]
+    XCTAssertFalse(HondaBTUManager.shouldRestore(nil, wasEnabled: true, savedID: id))
+    XCTAssertFalse(HondaBTUManager.shouldRestore([], wasEnabled: true, savedID: id))
+    XCTAssertFalse(HondaBTUManager.shouldRestore(["other"], wasEnabled: true, savedID: id))
+    XCTAssertFalse(HondaBTUManager.shouldRestore(ours, wasEnabled: false, savedID: id))
+    XCTAssertFalse(HondaBTUManager.shouldRestore(ours, wasEnabled: true, savedID: nil))
+    XCTAssertTrue(HondaBTUManager.shouldRestore(ours, wasEnabled: true, savedID: id))
+  }
+
+  func testNormalLaunchAndPrematureModeRequestStayOff() {
+    let manager = HondaBTUManager()
+    manager.restoreIfEnabled(nil)
+    manager.requestPhoneMode()
+    XCTAssertEqual(manager.snapshot["enabled"] as? Bool, false)
+    XCTAssertEqual(manager.snapshot["canRequestMode"] as? Bool, false)
+    XCTAssertEqual(manager.snapshot["state"] as? String, "Off")
+  }
 
   func testTapOptInAndNoDuplicateOnHoldRelease() {
     var ent = HondaENT()

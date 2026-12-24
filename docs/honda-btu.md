@@ -7,8 +7,11 @@ Use a **brief ENT tap**. This CB350RS sent `04` for a tap. Holding ENT appeared 
 ## Connect while parked
 
 1. Load a local chat model, check that voice mode works, then end the voice session. Leave the composer empty.
-2. Turn the ignition on and disconnect RoadSync. In **OBD2 Scanner → Honda BTU**, enable **HONDA BTU F7EB** and accept any iOS pairing prompt. If you already see **Ready**, keep the existing pairing. The BTU stores one SAB key. Only clear the pairing on the dash if you intend to replace its current client.
-3. Wait for **Ready** and enable **Voice on ENT tap**. A tap opens normal voice mode in the foreground. The panel shows the last ten button packets and time between arrivals. **Test voice** checks the same entry path without needing a tap.
+2. Turn the ignition and bike Bluetooth on, disconnect RoadSync, and open Neurotorq. A normal cold launch leaves the Honda connection **Off**, even if enabled last time. Returning to an app already running can retain its active connection. iOS can also restore a previously enabled Bluetooth session.
+3. In **OBD2 Scanner → Honda BTU**, enable **HONDA BTU F7EB** and accept any iOS pairing prompt. Keep the existing pairing. Wait for **Connected · ENT registered**. Check the dash icon and the panel state before requesting any mode change.
+4. If the bike already forwards ENT, a short tap confirms **Ready** and can launch voice. Otherwise tap **Request phone mode** while parked and wait for **Ready**. The app no longer requests a dash change automatically. Enable **Voice on ENT tap** for foreground voice. **Test voice** checks chat entry independently of the bike.
+
+A stopped or missing blinking icon alone does not identify a disconnect. Check whether the panel still says **Connected** or **Ready**, and whether a short ENT tap adds an `04` packet. If setup fails, record the stage and message before retrying. Do not clear the dash pairing. A dropped connection during setup pauses retries. After a successful connection the app can reconnect across ignition cycles, but a new phone mode request may be needed.
 
 ## Use voice from the Home Screen
 

@@ -2,6 +2,7 @@ import {NativeEventEmitter, NativeModules, Platform} from 'react-native';
 
 export type HondaState = {
   enabled: boolean;
+  canRequestMode?: boolean;
   device: string;
   state: string;
   packet: string;
@@ -19,6 +20,7 @@ export const hondaBTU = {
   rideSupported: Boolean(
     nativeModule?.startRideVoice && nativeModule?.setRideActive,
   ),
+  requestPhoneMode: () => nativeModule.requestPhoneMode(),
   setEnabled: (enabled: boolean) => nativeModule.setEnabled(enabled),
   setAllowTap: (enabled: boolean) => nativeModule.setAllowTap(enabled),
   setRideActive: (active: boolean) => nativeModule.setRideActive(active),

@@ -9,6 +9,7 @@ jest.mock('../../../native/hondaBTU', () => ({
     rideSupported: true,
     observe: jest.fn(),
     setEnabled: jest.fn(),
+    requestPhoneMode: jest.fn(),
     setAllowTap: jest.fn(),
     testVoice: jest.fn(),
   },
@@ -51,4 +52,26 @@ it('shows the native snapshot and forwards switch and ride requests', () => {
   expect(getByText(/Voice request sent/)).toBeTruthy();
   unmount();
   expect(unsubscribe).toHaveBeenCalledTimes(1);
+});
+
+it('waits for an explicit mode request after connection', () => {
+  jest.mocked(hondaBTU.observe).mockImplementation(receive => {
+    receive({
+      enabled: true,
+      device: 'HONDA BTU F7EB',
+      state: 'Connected · ENT registered',
+      canRequestMode: true,
+      packet: '—',
+      gesture: '—',
+      allowTap: true,
+      count: 0,
+      recent: [],
+    });
+    return jest.fn();
+  });
+  const {getByText} = render(<HondaPanel />);
+  expect(hondaBTU.requestPhoneMode).not.toHaveBeenCalled();
+  expect(getByText('Start ride voice')).toBeDisabled();
+  fireEvent.press(getByText('Request phone mode'));
+  expect(hondaBTU.requestPhoneMode).toHaveBeenCalledTimes(1);
 });

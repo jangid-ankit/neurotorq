@@ -29,6 +29,24 @@ export function HondaPanel() {
         />
       </View>
       <Text style={styles.state}>{info.state}</Text>
+      {!info.enabled && (
+        <Text style={styles.hint}>
+          Turn on the switch above while parked. Opening Neurotorq leaves the
+          bike alone. Your saved pairing is kept.
+        </Text>
+      )}
+      {info.canRequestMode && (
+        <>
+          <Text style={styles.hint}>
+            The bike is connected. If ENT already works, a short tap will
+            confirm it. Otherwise, request phone mode to route ENT to Neurotorq.
+          </Text>
+          <Button
+            title="Request phone mode"
+            onPress={hondaBTU.requestPhoneMode}
+          />
+        </>
+      )}
       <Text style={styles.hint}>
         Tap ENT briefly. Holding ENT can change the bike’s Bluetooth mode. Back
         and the arrow keys stay under dash control.

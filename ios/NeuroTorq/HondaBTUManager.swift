@@ -5,6 +5,7 @@ import UIKit
 /// App-owned so an iOS Bluetooth restoration launch works before React mounts.
 final class HondaBTUManager: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate {
   static let shared = HondaBTUManager()
+  static let restorationID = "NeuroTorq.HondaBTU.central"
   private static let targetName = "HONDA BTU F7EB"
   private static let vehicle = CBUUID(string: "4D87B1EA-528B-4798-B002-E2E1442A2E86")
   private static let security = CBUUID(string: "592C1017-9C7B-4A35-ABA6-F268592FB8FC")
@@ -41,11 +42,18 @@ final class HondaBTUManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
     case idle, discovering, status
     case exchange(SecKey)
     case validate(Data)
-    case subscribing, assigning, requestingMode, ready
+    case subscribing, assigning, assigned, requestingMode, ready
   }
 
   private let defaults = UserDefaults.standard
-  private var enabled: Bool { defaults.bool(forKey: "honda.enabled") }
+  // Connection consent is scoped to this process. A persisted switch from
+  // an earlier ride must never initiate BLE work on a normal app launch.
+  private var enabled = false
+  private var pairingAllowed = false
+  private var canRequestMode: Bool {
+    if case .assigned = phase { return true }
+    return false
+  }
   private var savedID: UUID? {
     defaults.string(forKey: "honda.id").flatMap(UUID.init(uuidString:))
   }
@@ -68,6 +76,7 @@ final class HondaBTUManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
 
   var snapshot: [String: Any] {
     [
+      "canRequestMode": canRequestMode,
       "enabled": enabled, "state": state, "packet": packet, "gesture": gesture,
       "allowTap": allowTap, "recent": trace.recent, "count": trace.count,
       "device": bike?.name ?? Self.targetName,
@@ -79,8 +88,15 @@ final class HondaBTUManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
     bridge?.sendEvent(withName: "hondaState", body: snapshot)
   }
 
-  func restoreIfEnabled() {
-    if enabled { start() }
+  static func shouldRestore(_ identifiers: [String]?, wasEnabled: Bool, savedID: UUID?) -> Bool {
+    wasEnabled && savedID != nil && identifiers?.contains(restorationID) == true
+  }
+
+  func restoreIfEnabled(_ identifiers: [String]?) {
+    guard Self.shouldRestore(identifiers, wasEnabled: defaults.bool(forKey: "honda.enabled"),
+                             savedID: savedID) else { return }
+    enabled = true
+    start()
   }
 
   func setAllowTap(_ value: Bool) {
@@ -92,12 +108,14 @@ final class HondaBTUManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
   }
 
   func setEnabled(_ value: Bool) {
+    guard enabled != value else { return }
+    enabled = value
+    pairingAllowed = value
     defaults.set(value, forKey: "honda.enabled")
     if value {
       start()
     } else {
-      // A fresh scan on manual re-enable also recovers a changed iOS peripheral ID.
-      defaults.removeObject(forKey: "honda.id")
+      // Keep the peripheral identity and Keychain binding across retries.
       central?.stopScan()
       if let bike { central?.cancelPeripheralConnection(bike) }
       bike = nil
@@ -120,7 +138,7 @@ final class HondaBTUManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
     central = CBCentralManager(
       delegate: self, queue: .main,
       options: [
-        CBCentralManagerOptionRestoreIdentifierKey: "NeuroTorq.HondaBTU.central"
+        CBCentralManagerOptionRestoreIdentifierKey: Self.restorationID
       ])
   }
 
@@ -186,7 +204,7 @@ final class HondaBTUManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
   }
 
   func centralManager(_ central: CBCentralManager, didConnect p: CBPeripheral) {
-    guard enabled, p === bike else { return }
+    guard enabled, p === bike, case .idle = phase else { return }
     reset()
     trace = HondaButtonTrace()
     packet = "—"
@@ -205,19 +223,23 @@ final class HondaBTUManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
   func centralManager(_ central: CBCentralManager, didFailToConnect p: CBPeripheral, error: Error?)
   {
     guard p === bike else { return }
-    reset()
-    bike = nil
-    refreshScan()
+    fail(error?.localizedDescription ?? "Could not connect. Toggle the switch to retry.")
   }
 
   func centralManager(
     _ central: CBCentralManager, didDisconnectPeripheral p: CBPeripheral, error: Error?
   ) {
     guard p === bike else { return }
-    reset()
-    bike = nil
-    // A pending CoreBluetooth connection survives long ignition-off periods.
-    if enabled && central.state == .poweredOn { connect(p) }
+    // Keep ignition-cycle reconnect after a working session. A disconnect
+    // during setup must not cause a tight connect/authenticate/write loop.
+    switch phase {
+    case .ready, .assigned:
+      reset()
+      bike = nil
+      if enabled && central.state == .poweredOn { connect(p) }
+    default:
+      fail(error?.localizedDescription ?? "Disconnected during setup. Toggle the switch to retry.")
+    }
   }
 
   private func reset() {
@@ -239,8 +261,9 @@ final class HondaBTUManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
   }
 
   private func fail(_ message: String) {
+    let stage = state
     setEnabled(false)
-    update(message)
+    update("\(stage) · \(message)")
   }
 
   func peripheral(_ p: CBPeripheral, didDiscoverServices error: Error?) {
@@ -280,6 +303,9 @@ final class HondaBTUManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
     switch phase {
     case .status where c === channels[.status]:
       if value == Data([0]) {
+        guard pairingAllowed else {
+          return fail("Bike has no pairing. Connect manually while parked.")
+        }
         let rsa = try HondaCrypto.makeRSAKey()
         let command = try HondaCrypto.secureExchangeCommand(privateKey: rsa)
         guard command.count == 129, p.maximumWriteValueLength(for: .withResponse) >= command.count
@@ -297,6 +323,7 @@ final class HondaBTUManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
       try HondaKeychain.save(key, for: p.identifier)
     case .validate(let session) where c === channels[.source]:
       _ = try HondaCrypto.checkValidationResponse(value, key: session)
+      pairingAllowed = false
       phase = .subscribing
       update("Setting up buttons")
       subscriptions = [.buttons, .mode, .assign]
@@ -337,9 +364,34 @@ final class HondaBTUManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
 
   private func assignSelect(_ p: CBPeripheral) {
     phase = .assigning
+    update("Registering ENT")
     // Function registration, little-endian request 1, Select, simple assignment.
     writes = [(.assign, Data([1, 1, 0, 4, 2]))]
     peripheralIsReady(toSendWriteWithoutResponse: p)
+  }
+
+  // Requesting SAB mode changes the dash. Never send it as a side effect
+  // of authentication, restoration, or an ignition-cycle reconnect.
+  func requestPhoneMode() {
+    guard canRequestMode, let bike, bike.state == .connected,
+          UIApplication.shared.applicationState == .active else { return }
+    phase = .requestingMode
+    update("Requesting phone mode")
+    writes.append((.mode, Data([10, 2])))
+    peripheralIsReady(toSendWriteWithoutResponse: bike)
+    let work = DispatchWorkItem { [weak self] in
+      guard let self, case .requestingMode = self.phase else { return }
+      self.waitForMode("Phone mode timed out. Check the bike and retry.")
+    }
+    timeout = work
+    DispatchQueue.main.asyncAfter(deadline: .now() + 8, execute: work)
+  }
+
+  private func waitForMode(_ message: String) {
+    timeout?.cancel()
+    writes.removeAll { $0.0 == .mode }
+    phase = .assigned
+    update(message)
   }
 
   func peripheralIsReady(toSendWriteWithoutResponse p: CBPeripheral) {
@@ -362,23 +414,30 @@ final class HondaBTUManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
       guard bytes.count >= 4, [1, 13].contains(bytes[3]) else {
         return fail("ENT assignment rejected")
       }
-      phase = .requestingMode
-      // End registration, then request SAB phone mode with request ID 2.
-      writes = [(.assign, Data([3])), (.mode, Data([10, 2]))]
+      writes = [(.assign, Data([3]))]
       peripheralIsReady(toSendWriteWithoutResponse: p)
+      waitForMode("Connected · ENT registered")
     } else if c === channels[.mode], case .requestingMode = phase, bytes.starts(with: [10, 2]) {
-      guard bytes.count >= 3, bytes[2] == 1 else { return fail("Phone mode rejected") }
+      guard bytes.count >= 3, bytes[2] == 1 else {
+        return waitForMode("Phone mode rejected. Check the bike and retry.")
+      }
       timeout?.cancel()
       phase = .ready
       update("Ready")
     } else if c === channels[.buttons] {
-      if case .requestingMode = phase, bytes == Data([9]) {
-        timeout?.cancel()
-        phase = .ready
+      switch phase {
+      case .assigned, .requestingMode, .ready: break
+      default: return
       }
-      guard case .ready = phase else { return }
-      if bytes == Data([9]) { state = "Ready" }
-      if bytes == Data([10]) { state = "Connected · switch to phone mode" }
+      if bytes == Data([10]) {
+        waitForMode("Connected · bike mode")
+      } else if bytes == Data([9]) || bytes == Data([4]) {
+        // A real Select notification proves the BTU already forwards ENT.
+        timeout?.cancel()
+        writes.removeAll { $0.0 == .mode }
+        phase = .ready
+        state = "Ready"
+      }
       handleButton(bytes)
     }
   }

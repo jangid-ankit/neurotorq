@@ -29,6 +29,10 @@ final class HondaBTUModule: RCTEventEmitter {
     DispatchQueue.main.async { HondaBTUManager.shared.setAllowTap(enabled) }
   }
 
+  @objc func requestPhoneMode() {
+    DispatchQueue.main.async { HondaBTUManager.shared.requestPhoneMode() }
+  }
+
   @objc func testVoice() {
     DispatchQueue.main.async { HondaBTUManager.shared.requestVoice() }
   }
