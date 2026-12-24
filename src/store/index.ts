@@ -8,7 +8,6 @@ export * from './DeepLinkStore';
 export * from './TTSStore';
 export * from './ASRStore';
 export * from './SearchProviderStore';
-export * from './PurchaseStore';
 export * from './VoiceModeStore';
 export * from './LocalApiServerStore';
 export {telemetryStore} from '../telemetry/TelemetryStore';

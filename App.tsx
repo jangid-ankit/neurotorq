@@ -44,7 +44,6 @@ import {
   AutomationBridge,
   BenchmarkRunnerScreen,
   PlusTestFeatureScreen,
-  fakeStore,
   plusShipOverride,
 } from './src/__automation__';
 import {
@@ -65,7 +64,6 @@ import {NeuroTorqScannerTab} from './src/screens/NeuroTorq/NeuroTorqScannerTab';
 const isDebugMode = __DEV__;
 
 if (__E2E__) {
-  fakeStore.restore();
   plusShipOverride.restore();
 }
 

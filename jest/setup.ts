@@ -66,7 +66,6 @@ import {
   mockVoiceModeStore,
 } from '../__mocks__/stores/voiceModeStore';
 import {mockSearchProviderStore} from '../__mocks__/stores/searchProviderStore';
-import {mockPurchaseStore} from '../__mocks__/stores/purchaseStore';
 import {mockLocalApiServerStore} from '../__mocks__/stores/localApiServerStore';
 
 jest.mock('@react-native-clipboard/clipboard', () => mockClipboard);
@@ -148,7 +147,6 @@ jest.mock('../src/store', () => {
     voiceModeStore: mockVoiceModeStore,
     voiceEntitlement: mockVoiceEntitlement,
     searchProviderStore: mockSearchProviderStore,
-    purchaseStore: mockPurchaseStore,
     localApiServerStore: mockLocalApiServerStore,
     isValidLocalApiPort,
     defaultCompletionSettings: mockDefaultCompletionSettings,
@@ -271,7 +269,3 @@ jest.mock('../src/database', () => {
 jest.mock('../src/services', () => {
   return require('../__mocks__/services');
 });
-
-jest.mock('../src/services/palshub/accountDeletion', () =>
-  require('../__mocks__/services/palshub/accountDeletion'),
-);

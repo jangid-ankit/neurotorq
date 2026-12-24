@@ -1,6 +1,6 @@
 import {Platform} from 'react-native';
 
-import type {LedgerRecord} from '../store/PurchaseStore';
+type LedgerRecord = {withdrawnAfterDelivery?: boolean};
 
 interface UndeliverableCopy {
   noLongerAvailable: string;

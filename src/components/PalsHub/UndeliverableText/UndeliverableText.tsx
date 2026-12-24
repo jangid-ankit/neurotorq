@@ -4,7 +4,7 @@ import {Linking, Text} from 'react-native';
 import {useTheme} from '../../../hooks';
 import {L10nContext} from '../../../utils';
 import {undeliverableText} from '../../../utils/undeliverableCopy';
-import type {LedgerRecord} from '../../../store/PurchaseStore';
+type LedgerRecord = {withdrawnAfterDelivery?: boolean};
 
 import {createStyles} from './styles';
 

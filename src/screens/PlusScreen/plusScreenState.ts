@@ -1,4 +1,5 @@
-import type {Availability, PlusFlow} from '../../store/PurchaseStore';
+export type Availability = 'available' | 'unavailable' | 'unknown' | 'initializing';
+export type PlusFlow = 'idle' | 'paying' | 'buying' | 'verifying' | 'pending' | 'error';
 
 export type PlusScreenPhase =
   | 'purchased'
