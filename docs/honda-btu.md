@@ -27,7 +27,13 @@ The microphone stays active during standby and replies. The app discards those a
 2. Close voice mode. Start Ride Voice with the same model and chat. Wait for **ENT ready** before locking the phone. Use one short ENT tap per question and let the reply finish. Repeat twice without waking the screen. Try both quiet and steady background noise.
 3. Tap ENT and remain silent for eight seconds. Check that no message appears and the next short tap works. End the ride and verify that the mic indicator clears, the chat is intact, and the saved GPU choice is unchanged.
 
-For diagnosis, use a Debug build and filter the console for `[voiceTrace]`. The standalone Release build omits this trace. Check `ride.cpu.check` and, after a reload, `ride.cpu.loaded` for the current context, CPU selection and zero offload layers. `mic.route` reports port types and app state. Compare `vad.stats` audio and wall time, callback gaps, signal levels and silence resets. A normal turn ends with `reason=pause`. A voiced turn can also end at the audio cap (`max`), after three seconds without PCM (`stall`), or after 25 seconds of wall time from confirmed speech (`wall`). If `utt.end` appears, follow the phase changes and `turn.done` to locate any delay after capture.
+### Check with OBD2 connected
+
+While parked outdoors, compare the same short question with ignition only and with the engine idling. Keep the microphone and adapter the same. Confirm live RPM on the Ride screen before testing. Try ordinary voice and two consecutive ENT turns. Leave a moment of background sound before speaking. Check that a pause ends each question promptly and that eight seconds of idle alone after an ENT tap sends no message.
+
+The detector uses a recent positive RPM reading from active OBD polling to filter rumble and measure speech above the idle level. The original audio goes to Whisper. The detector keeps its settings through a question if an RPM sample is late. An ignition-only connection, stale RPM at the start of listening, or mock telemetry uses ordinary detection.
+
+For diagnosis, use a Debug build and filter the console for `[voiceTrace]`. The standalone Release build omits this trace. Check `ride.cpu.check` and, after a reload, `ride.cpu.loaded` for the current context, CPU selection and zero offload layers. `mic.route` reports port types and app state. In `vad.stats`, check `engineRunning` and compare `lastDb` with `thresholdDb` after speech. Compare audio and wall time, callback gaps and silence resets. A normal turn ends with `reason=pause`. A voiced turn can also end at the audio cap (`max`), after three seconds without PCM (`stall`), or after 25 seconds of wall time from confirmed speech (`wall`). If `utt.end` appears, follow the phase changes and `turn.done` to locate any delay after capture.
 
 ## Implementation notes
 

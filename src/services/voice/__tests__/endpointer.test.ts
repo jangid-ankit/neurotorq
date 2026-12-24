@@ -87,6 +87,65 @@ describe('Endpointer', () => {
     expect(ep.tap()).toBe(false);
   });
 
+  it('ends after speech over continuous low-frequency engine rumble', () => {
+    const ep = new Endpointer();
+    const frame = (talking: boolean) => {
+      const data = new Uint8Array(ASR_CHUNK_BYTES);
+      const view = new DataView(data.buffer);
+      for (let i = 0; i < data.length / 2; i++) {
+        const t = (2 * Math.PI * i) / 16000;
+        const rumble = 0.16 * Math.sin(60 * t) + 0.06 * Math.sin(120 * t);
+        const voice = talking ? 0.09 * Math.sin(800 * t) : 0;
+        view.setInt16(i * 2, (rumble + voice) * 0x7fff, true);
+      }
+      return data;
+    };
+    const idle = frame(false);
+    const talking = frame(true);
+    for (let i = 0; i < 20; i++) ep.push(idle, true);
+    for (let i = 0; i < 50; i++) expect(ep.push(talking, true)).toBe('none');
+    expect(ep.hasSpeech).toBe(true);
+    const pause = Array.from({length: 14}, () => ep.push(idle, true));
+    expect(pause).toContain('endpoint');
+    // Only detection is filtered. Whisper receives the original PCM.
+    expect(ep.take().slice(0, idle.length)).toEqual(idle);
+  });
+
+  it('rejects a loud varying idle and handles a short question over it', () => {
+    const ep = new Endpointer();
+    for (let i = 0; i < 5; i++) ep.push(silent(), true);
+    const idle = [chunk(0.045), chunk(0.05), chunk(0.055)];
+    for (let i = 0; i < 520; i++) {
+      expect(ep.push(idle[i % 3], true)).toBe('none');
+    }
+    expect(ep.tap()).toBe(false);
+    for (let i = 0; i < 6; i++) ep.push(chunk(0.12), true);
+    expect(ep.tap()).toBe(true);
+    for (let i = 0; i < 8; i++) expect(ep.push(idle[i % 3], true)).toBe('none');
+    for (let i = 0; i < 8; i++) expect(ep.push(chunk(0.12), true)).toBe('none');
+    const pause = Array.from({length: 14}, (_, i) =>
+      ep.push(idle[i % 3], true),
+    );
+    expect(pause).toContain('endpoint');
+  });
+
+  it('does not treat regular exhaust pulses between quiet frames as speech', () => {
+    const ep = new Endpointer();
+    const idle = [chunk(0.015), chunk(0.05)];
+    for (let i = 0; i < 40; i++) {
+      ep.push(idle[i % 2], true);
+    }
+    expect(ep.hasSpeech).toBe(false);
+    for (let i = 0; i < 10; i++) {
+      ep.push(chunk(0.14), true);
+    }
+    expect(ep.hasSpeech).toBe(true);
+    const pause = Array.from({length: 14}, (_, i) =>
+      ep.push(idle[i % 2], true),
+    );
+    expect(pause).toContain('endpoint');
+  });
+
   it('endpoints at the 25 s cap while speech goes on', () => {
     const endpointer = new Endpointer();
     const results = pushFor(endpointer, voiced, 25_000);

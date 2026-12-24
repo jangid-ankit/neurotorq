@@ -15,17 +15,20 @@ import {VOICE_ENDPOINT_HANG_MS} from './constants';
 
 const BYTES_PER_MS = (ASR_SAMPLE_RATE * 2) / 1000;
 
-// Keep the decoder's absolute minimum. Allow the live gate to rise by
-// at most one speech margin in a noisy room.
+// Ordinary listening caps the threshold one margin above the decoder
+// floor. With a running engine even idle can exceed that cap.
 const FLOOR_DB = 20 * Math.log10(ASR_VAD_RMS_FLOOR);
-const detector = () =>
-  new SpeechDetector({
-    floor: FLOOR_DB,
-    ceiling: FLOOR_DB + ASR_SPEECH_MARGIN_DB,
-    // A gated mic can deliver exact zeros before a quiet question. Let
-    // those frames establish a quiet room instead of using speech as room.
-    ignoreDigitalSilence: false,
-  });
+const detector = (engineRunning = false) =>
+  new SpeechDetector(
+    {
+      floor: FLOOR_DB,
+      ceiling: FLOOR_DB + ASR_SPEECH_MARGIN_DB,
+      // In engine mode startup zeros would make the first rumble look
+      // like speech. Otherwise retain them for quiet questions.
+      ignoreDigitalSilence: engineRunning,
+    },
+    engineRunning,
+  );
 
 /**
  * Finds the end of one spoken utterance in a live 16-bit PCM stream: a
@@ -36,6 +39,7 @@ const detector = () =>
  */
 export class Endpointer {
   private room = detector();
+  private engineRunning = false;
   private started = 0;
   private last = 0;
   private callbacks = 0;
@@ -60,9 +64,15 @@ export class Endpointer {
     return Math.round(this.voicedBytes / BYTES_PER_MS);
   }
 
-  push(chunk: Uint8Array): 'none' | 'endpoint' {
+  push(chunk: Uint8Array, engineRunning = false): 'none' | 'endpoint' {
     if (!chunk.length) {
       return 'none';
+    }
+    // Keep a stable noise estimate throughout an utterance, even if the
+    // next RPM poll is delayed or the adapter disconnects mid-question.
+    if (!this.voicedBytes && this.engineRunning !== engineRunning) {
+      this.engineRunning = engineRunning;
+      this.room = detector(engineRunning);
     }
     const now = Date.now();
     if (!this.callbacks) {
@@ -80,7 +90,12 @@ export class Endpointer {
       const frame = chunk.subarray(i, i + ASR_CHUNK_BYTES);
       this.chunks.push(frame);
       this.bytes += frame.length;
-      const {speechBytes} = this.room.push(frame);
+      // Don't let a sentence longer than the noise window become its
+      // own background and trigger a premature endpoint.
+      const {speechBytes} = this.room.push(
+        frame,
+        this.engineRunning && this.voicedBytes > 0,
+      );
       const db = Math.max(-100, Math.round(this.room.lastDb));
       this.low = Math.min(this.low, db);
       this.high = Math.max(this.high, db);
@@ -121,6 +136,8 @@ export class Endpointer {
     }
     vtrace('vad.stats', {
       reason,
+      engineRunning: this.engineRunning,
+      thresholdDb: Math.round(this.room.lastThresholdDb),
       calls: this.callbacks,
       minBytes: this.minBytes,
       maxBytes: this.maxBytes,
@@ -154,6 +171,7 @@ export class Endpointer {
   }
 
   reset(): void {
+    this.engineRunning = false;
     this.room = detector();
     this.callbacks = 0;
     this.received = 0;

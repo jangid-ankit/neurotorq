@@ -25,6 +25,7 @@ import {
   asrStore,
   chatSessionStore,
   modelStore,
+  telemetryStore,
   ttsStore,
   uiStore,
   voiceEntitlement,
@@ -127,6 +128,21 @@ const pcm = (amplitude: number) => {
 };
 const VOICED = pcm(0.1);
 const SILENT = pcm(0);
+const IDLE = pcm(0.045);
+
+function setRpm(value: number, ageMs = 0, lastError: string | null = null) {
+  Object.assign(telemetryStore, {
+    connectedDeviceId: 'obd',
+    isPolling: true,
+    metrics: {
+      0x0c: {
+        numericValue: value,
+        lastTimestampMs: Date.now() - ageMs,
+        lastError,
+      },
+    },
+  });
+}
 
 const micListener = () => {
   const calls = (AudioRecord.on as jest.Mock).mock.calls;
@@ -218,6 +234,45 @@ describe('useVoiceMode', () => {
       tts.phononSupported = false;
     });
   });
+
+  afterEach(() => {
+    Object.assign(telemetryStore, {
+      connectedDeviceId: null,
+      isPolling: false,
+      metrics: {},
+    });
+  });
+
+  it('submits automatically over idle even if RPM goes stale mid-question', async () => {
+    const {enter, turns} = renderVoiceMode();
+    await enter();
+    setRpm(1250);
+    speak(900, IDLE);
+    speak(400);
+    setRpm(1250, 10000);
+    speak(400, IDLE);
+    expect(turns).toHaveLength(0);
+    speak(300);
+    speak(700, IDLE);
+    expect(turns).toHaveLength(1);
+    expect(voiceModeStore.phase).toBe('transcribing');
+  });
+
+  it.each([
+    [0, 0, null],
+    [1350, 10000, null],
+    [1350, 0, 'NO_DATA'],
+  ] as const)(
+    'retains ordinary detection for RPM %s, age %s, error %s',
+    async (rpm, age, error) => {
+      setRpm(rpm, age, error);
+      const {enter, turns} = renderVoiceMode();
+      await enter();
+      speak(400);
+      speak(600, SILENT);
+      expect(turns).toHaveLength(1);
+    },
+  );
 
   it('submits voiced audio once if PCM stops, allowing delayed chunks', async () => {
     jest.useFakeTimers();
@@ -348,6 +403,26 @@ describe('useVoiceMode', () => {
       expect(session).toHaveBeenLastCalledWith(false);
       expect(modelStore.enableAutoRelease).toHaveBeenCalledWith('honda-voice');
       expect(voiceModeStore.ride).toBe('off');
+    });
+
+    it('handles consecutive ENT questions over idle with OBD polling active', async () => {
+      setRpm(1350);
+      const {hook, turns} = renderVoiceMode();
+      await act(async () =>
+        hook.result.current.requestEntry({...actions, ride: true}),
+      );
+      speak(500, IDLE);
+      setAppState('background');
+      for (const count of [1, 2]) {
+        act(() => button.mock.calls[0][0]());
+        speak(500, IDLE);
+        speak(600);
+        speak(700, IDLE);
+        expect(turns).toHaveLength(count);
+        await act(async () => turns[count - 1].finish('answered'));
+        expect(voiceModeStore.ride).toBe('waiting');
+        expect(telemetryStore.isPolling).toBe(true);
+      }
     });
 
     it('expires an unvoiced ENT request even without more callbacks', async () => {

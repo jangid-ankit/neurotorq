@@ -47,6 +47,7 @@ import {
   asrStore,
   chatSessionStore,
   modelStore,
+  telemetryStore,
   ttsStore,
   uiStore,
   voiceEntitlement,
@@ -59,6 +60,27 @@ import {isCpuOnlyContext} from '../utils/contextInitParamsVersions';
 import {acquireKeepAwake} from '../utils/keepAwake';
 import {ModelOrigin} from '../utils/types';
 import {startVoiceTrace, vtrace} from '../utils/voiceTrace';
+
+// PID 0C is normally polled several times a second. An error sample can
+// retain the previous numeric value, so check its status and age as well.
+function hasRunningEngine(now: number): boolean {
+  if (
+    !telemetryStore.connectedDeviceId ||
+    !telemetryStore.isPolling ||
+    telemetryStore.isMockMode
+  ) {
+    return false;
+  }
+  const rpm = telemetryStore.metrics[0x0c];
+  const at = rpm?.lastTimestampMs;
+  return (
+    at != null &&
+    now >= at &&
+    now - at <= 3000 &&
+    !rpm.lastError &&
+    (rpm.numericValue ?? 0) > 0
+  );
+}
 
 function traceRoute() {
   if (__DEV__ || __E2E__) {
@@ -699,7 +721,12 @@ class VoiceModeController {
           }
         }
         this.lastAudio = Date.now();
-        if (this.endpointer.push(toByteArray(chunk)) === 'endpoint') {
+        if (
+          this.endpointer.push(
+            toByteArray(chunk),
+            hasRunningEngine(this.lastAudio),
+          ) === 'endpoint'
+        ) {
           this.endUtterance(session, 'auto');
         } else if (this.endpointer.hasSpeech && !this.speechDeadline) {
           this.clearEndpointTimer();

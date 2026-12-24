@@ -131,6 +131,12 @@ jest.mock('../src/store', () => {
   } = require('../__mocks__/stores/localApiServerStore');
   return {
     modelStore: mockModelStore,
+    telemetryStore: {
+      connectedDeviceId: null,
+      isPolling: false,
+      isMockMode: false,
+      metrics: {},
+    },
     UIStore,
     uiStore: mockUiStore,
     chatSessionStore: mockChatSessionStore,

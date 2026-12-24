@@ -20,17 +20,9 @@ export interface SpeechInChunk {
   aboveCeiling: boolean;
 }
 
-function frameDb(frame: Uint8Array): number {
-  const samples = int16PcmToFloat32(frame);
-  if (samples.length === 0) {
-    return -Infinity;
-  }
-  let sumSquares = 0;
-  for (let i = 0; i < samples.length; i++) {
-    sumSquares += samples[i]! * samples[i]!;
-  }
-  return 10 * Math.log10(sumSquares / samples.length);
-}
+// Two cascaded high-pass stages for the detector only. Keep their state
+// across PCM callbacks so a chunk boundary doesn't create a transient.
+const RUMBLE_ALPHA = 1 - Math.exp((-2 * Math.PI * 220) / ASR_SAMPLE_RATE);
 
 /**
  * Judges a live 16-bit PCM stream, 50 ms frame by 50 ms frame, against the
@@ -43,6 +35,9 @@ function frameDb(frame: Uint8Array): number {
 export class SpeechDetector {
   private levels: number[] = [];
   lastDb = -Infinity;
+  lastThresholdDb = -Infinity;
+  private low1 = 0;
+  private low2 = 0;
 
   constructor(
     private readonly limits = {
@@ -50,25 +45,51 @@ export class SpeechDetector {
       ceiling: ASR_SPEECH_CEILING_DBFS,
       ignoreDigitalSilence: true,
     },
+    private readonly engineRunning = false,
   ) {}
 
-  push(chunk: Uint8Array): SpeechInChunk {
+  private frameDb(frame: Uint8Array): number {
+    const samples = int16PcmToFloat32(frame);
+    if (!samples.length) {
+      return -Infinity;
+    }
+    let sumSquares = 0;
+    for (let i = 0; i < samples.length; i++) {
+      let sample = samples[i]!;
+      if (this.engineRunning) {
+        this.low1 += RUMBLE_ALPHA * (sample - this.low1);
+        sample -= this.low1;
+        this.low2 += RUMBLE_ALPHA * (sample - this.low2);
+        sample -= this.low2;
+      }
+      sumSquares += sample * sample;
+    }
+    return 10 * Math.log10(sumSquares / samples.length);
+  }
+
+  push(chunk: Uint8Array, holdNoiseFloor = false): SpeechInChunk {
     let speechBytes = 0;
     let aboveCeiling = false;
     for (let offset = 0; offset < chunk.length; offset += ASR_CHUNK_BYTES) {
       const frame = chunk.subarray(offset, offset + ASR_CHUNK_BYTES);
-      const db = frameDb(frame);
+      const db = this.frameDb(frame);
       this.lastDb = db;
       if (this.limits.ignoreDigitalSilence && db < ASR_DIGITAL_SILENCE_DBFS) {
         continue;
       }
-      if (frame.length === ASR_CHUNK_BYTES) {
+      if (
+        !holdNoiseFloor &&
+        (this.engineRunning || frame.length === ASR_CHUNK_BYTES)
+      ) {
         this.levels.push(db);
         if (this.levels.length > WINDOW_FRAMES) {
           this.levels.shift();
         }
       }
-      if (db >= this.threshold()) {
+      if (!holdNoiseFloor || !this.levels.length) {
+        this.lastThresholdDb = this.threshold();
+      }
+      if (db >= this.lastThresholdDb) {
         speechBytes += frame.length;
       }
       if (db >= this.limits.ceiling) {
@@ -83,6 +104,13 @@ export class SpeechDetector {
       return this.limits.ceiling;
     }
     const sorted = [...this.levels].sort((a, b) => a - b);
+    if (this.engineRunning) {
+      // At idle, adjacent frames can alternate between exhaust pulses
+      // and gaps. Measure above the pulses (upper quartile), not the gaps.
+      // Twice the background RMS is about 6 dB. No absolute ceiling here.
+      const idle = sorted[Math.ceil(sorted.length * 0.75) - 1]!;
+      return Math.max(this.limits.floor, idle + 20 * Math.log10(2));
+    }
     const room = sorted[Math.min(ASR_NOISE_RANK, sorted.length) - 1]!;
     return Math.min(
       this.limits.ceiling,
