@@ -327,6 +327,78 @@ describe('useVoiceMode', () => {
       session.mockRestore();
     });
 
+    it('opens a fresh foreground chat, exits on ENT and allows a new ENT session', async () => {
+      const {hook, turns} = renderVoiceMode();
+      const off = jest.fn();
+      button.mockReturnValueOnce(off);
+      const start = () =>
+        act(async () =>
+          hook.result.current.requestEntry({...actions, freshChat: true}),
+        );
+      await start();
+      expect(chatSessionStore.resetActiveSession).toHaveBeenCalledTimes(1);
+      expect(voiceModeStore.phase).toBe('listening');
+      const previous = button.mock.calls[0][0];
+      speak(500);
+      act(() => previous());
+      expect(voiceModeStore.phase).toBe('closed');
+      expect(turns).toHaveLength(0);
+      expect(off).toHaveBeenCalledTimes(1);
+      expect(AudioRecord.stop).toHaveBeenCalledTimes(1);
+      await start();
+      expect(chatSessionStore.resetActiveSession).toHaveBeenCalledTimes(2);
+      act(() => previous());
+      expect(voiceModeStore.phase).toBe('listening');
+      act(() => button.mock.calls[1][0]());
+      expect(voiceModeStore.phase).toBe('closed');
+    });
+
+    it('interrupts a foreground reply and leaves its chat saved on ENT', async () => {
+      const {enter, turns} = renderVoiceMode();
+      await enter();
+      speak(500);
+      speak(600, SILENT);
+      act(() => turns[0].on.speechStarted());
+      act(() => button.mock.calls[0][0]());
+      await flush();
+      expect(turns[0].interrupt).toHaveBeenCalledTimes(1);
+      expect(voiceModeStore.phase).toBe('closed');
+      expect(chatSessionStore.resetActiveSession).not.toHaveBeenCalled();
+    });
+
+    it('cancels a locked question or reply on ENT without disarming the ride', async () => {
+      const {hook, turns} = renderVoiceMode();
+      await act(async () =>
+        hook.result.current.requestEntry({...actions, ride: true}),
+      );
+      speak(50, SILENT);
+      setAppState('background');
+      const tap = () => act(() => button.mock.calls[0][0]());
+      tap();
+      speak(500);
+      tap();
+      speak(800, SILENT);
+      expect(turns).toHaveLength(0);
+      expect(voiceModeStore.ride).toBe('waiting');
+      for (const phase of ['transcribing', 'thinking', 'speaking']) {
+        tap();
+        speak(500);
+        speak(600, SILENT);
+        const turn = turns[turns.length - 1];
+        if (phase !== 'transcribing') act(() => turn.on.transcribed('RPM'));
+        if (phase === 'speaking') act(() => turn.on.speechStarted());
+        expect(voiceModeStore.phase).toBe(phase);
+        tap();
+        await flush();
+        expect(turn.interrupt).toHaveBeenCalledTimes(1);
+        expect(voiceModeStore.ride).toBe('waiting');
+        expect(voiceModeStore.phase).toBe('listening');
+      }
+      expect(AudioRecord.start).toHaveBeenCalledTimes(1);
+      expect(AudioRecord.stop).not.toHaveBeenCalled();
+      expect(chatSessionStore.resetActiveSession).not.toHaveBeenCalled();
+    });
+
     it('prepares the active chat on CPU before opening the mic', async () => {
       const {hook, engine} = renderVoiceMode();
       runInAction(() => {

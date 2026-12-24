@@ -101,7 +101,7 @@ export interface ChatInputTopLevelProps {
    * Opens voice mode; the empty composer then shows the voice button.
    * `focusInput` puts the cursor back in this composer.
    */
-  onVoicePress?: (focusInput: () => void, ride?: boolean) => void;
+  onVoicePress?: (focusInput: () => void, source?: 'ent' | 'ride') => void;
   /** Whether the model supports graded reasoning effort (axis 2) */
   supportsEffort?: boolean;
   /** The graded effort value set, e.g. ['low','medium','high'] */
@@ -469,11 +469,7 @@ export const ChatInput = observer(
         if (navigation && !navigation.isFocused()) {
           navigation.dispatch(CommonActions.navigate(ROUTES.CHAT));
         }
-        if (ride) {
-          onVoicePress(focusInput, true);
-        } else {
-          onVoicePress(focusInput);
-        }
+        onVoicePress(focusInput, ride ? 'ride' : 'ent');
       });
     }, [isVoiceModeButtonVisible, navigation, onVoicePress, focusInput]);
 

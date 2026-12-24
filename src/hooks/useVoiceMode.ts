@@ -105,6 +105,7 @@ export type VoiceModeSheet =
 /** What the chat hands voice mode for the ways out of entry. */
 export interface VoiceEntryActions {
   ride?: boolean;
+  freshChat?: boolean;
   openModelPicker: () => void;
   focusInput: () => void;
 }
@@ -174,6 +175,7 @@ class VoiceModeController {
   private micWatchdog: ReturnType<typeof setTimeout> | null = null;
   private micRetried = false;
   private pausedByInterruption = false;
+  private offEnt: (() => void) | null = null;
   private releaseRide: (() => void) | null = null;
   private commandDeadline = 0;
   private endpointTimer: ReturnType<typeof setTimeout> | null = null;
@@ -385,6 +387,9 @@ class VoiceModeController {
       return;
     }
     this.showSheet(null);
+    if (this.actions.freshChat) {
+      chatSessionStore.resetActiveSession();
+    }
     this.open = true;
     const session = ++this.session;
     startVoiceTrace();
@@ -395,6 +400,13 @@ class VoiceModeController {
     this.releaseAwake = acquireKeepAwake();
     this.setPhase('starting', 'enter');
     voiceModeStore.setPresentation('full');
+    // VoiceBar replaces ChatInput during a session. Own ENT here until
+    // exit, including while ASR, generation or playback is in progress.
+    this.offEnt = hondaBTU.onVoiceRequest(ride => {
+      if (!ride && this.session === session && this.open) {
+        this.handleEnt(session);
+      }
+    });
     try {
       if (this.actions.ride) {
         this.beginRide(session);
@@ -417,14 +429,15 @@ class VoiceModeController {
     this.startCapture(session);
   }
 
-  private beginRide(session: number) {
-    const reason = 'honda-voice';
-    modelStore.disableAutoRelease(reason);
-    voiceModeStore.disableAutoRelease(reason);
-    voiceModeStore.setRide('warming');
-    hondaBTU.setRideActive(true);
-    const offButton = hondaBTU.onVoiceRequest(() => {
-      if (this.isListening(session) && voiceModeStore.ride === 'waiting') {
+  private handleEnt(session: number) {
+    if (!this.releaseRide) {
+      this.exit('ent');
+    } else if (this.turn) {
+      this.turn.interrupt();
+    } else if (this.isListening(session)) {
+      if (voiceModeStore.ride === 'command') {
+        this.expireCommand('entCancel');
+      } else if (voiceModeStore.ride === 'waiting') {
         this.endpointer.reset();
         voiceModeStore.setLastError(null);
         this.commandDeadline = Date.now() + 8000;
@@ -432,7 +445,15 @@ class VoiceModeController {
         traceRoute();
         this.watchEndpoint(session);
       }
-    });
+    }
+  }
+
+  private beginRide(session: number) {
+    const reason = 'honda-voice';
+    modelStore.disableAutoRelease(reason);
+    voiceModeStore.disableAutoRelease(reason);
+    voiceModeStore.setRide('warming');
+    hondaBTU.setRideActive(true);
     const offState = hondaBTU.observe(info => {
       if (
         this.session === session &&
@@ -443,7 +464,6 @@ class VoiceModeController {
     });
     this.releaseRide = () => {
       offState();
-      offButton();
       hondaBTU.setRideActive(false);
       modelStore.enableAutoRelease(reason);
       voiceModeStore.enableAutoRelease(reason);
@@ -470,6 +490,8 @@ class VoiceModeController {
     this.session++;
     this.micRetried = false;
     this.pausedByInterruption = false;
+    this.offEnt?.();
+    this.offEnt = null;
     this.setPhase('closed', reason);
     this.stopCapture();
     this.releaseRide?.();
@@ -756,9 +778,9 @@ class VoiceModeController {
     this.speechDeadline = 0;
   }
 
-  private expireCommand() {
+  private expireCommand(reason = 'noSpeech') {
     this.clearEndpointTimer();
-    this.endpointer.trace('noSpeech');
+    this.endpointer.trace(reason);
     this.endpointer.reset();
     voiceModeStore.setRide('waiting');
   }

@@ -1245,12 +1245,13 @@ export const ChatView = observer(
                       : appendTranscript,
                     onVoicePress:
                       onVoiceModePress &&
-                      ((focusInput: () => void, ride?: boolean) => {
+                      ((focusInput: () => void, source?: 'ride' | 'ent') => {
                         Keyboard.dismiss();
                         onVoiceModePress({
                           openModelPicker: () => setIsPickerVisible(true),
                           focusInput,
-                          ...(ride && {ride}),
+                          ...(source === 'ride' && {ride: true}),
+                          ...(source === 'ent' && {freshChat: true}),
                         });
                       }),
                     textInputProps: {

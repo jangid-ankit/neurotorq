@@ -1133,9 +1133,9 @@ describe('voice mode button', () => {
     });
     listen.mock.calls[0][0]();
     expect(onVoicePress).toHaveBeenCalledTimes(1);
-    expect(onVoicePress).toHaveBeenCalledWith(expect.any(Function));
+    expect(onVoicePress).toHaveBeenCalledWith(expect.any(Function), 'ent');
     listen.mock.calls[0][0](true);
-    expect(onVoicePress).toHaveBeenLastCalledWith(expect.any(Function), true);
+    expect(onVoicePress).toHaveBeenLastCalledWith(expect.any(Function), 'ride');
     fireEvent.changeText(
       getByPlaceholderText(l10n.en.components.chatInput.inputPlaceholder),
       'draft',
