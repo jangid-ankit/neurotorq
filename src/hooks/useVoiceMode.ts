@@ -83,6 +83,9 @@ function hasRunningEngine(now: number): boolean {
   );
 }
 
+/** Window after a waiting-state ENT tap to catch a second tap (resume last chat). */
+const ENT_DOUBLE_TAP_WINDOW_MS = 1200;
+
 function traceRoute() {
   if (__DEV__ || __E2E__) {
     NativeHardwareInfo.getAudioRoute?.()
@@ -180,6 +183,10 @@ class VoiceModeController {
   private releaseRide: (() => void) | null = null;
   private onDemandRide = false;
   private rideConversationActive = false;
+  private resettingForRide = false;
+  private nativeCoordinatorState: string = 'idle';
+  private nativeIdleWaiters: Array<() => void> = [];
+  private pendingEntTimer: ReturnType<typeof setTimeout> | null = null;
   private offSessionState: (() => void) | null = null;
   private offSessionInterruption: (() => void) | null = null;
   private activatingTurn = false;
@@ -361,6 +368,20 @@ class VoiceModeController {
     return this.sendingToNewChat;
   }
 
+  /** True while Ride Voice intentionally clears activeSessionId for a new conversation. */
+  get isResettingForRide(): boolean {
+    return this.resettingForRide;
+  }
+
+  private resetSessionForRide(): void {
+    this.resettingForRide = true;
+    try {
+      chatSessionStore.resetActiveSession();
+    } finally {
+      this.resettingForRide = false;
+    }
+  }
+
   getPlus(): void {
     this.showSheet(null);
     const actions = this.actions;
@@ -450,32 +471,63 @@ class VoiceModeController {
     }
   }
 
+  private clearPendingEnt(): void {
+    if (this.pendingEntTimer !== null) {
+      clearTimeout(this.pendingEntTimer);
+      this.pendingEntTimer = null;
+    }
+  }
+
+  private startRideConversation(session: number, resetSession: boolean): void {
+    if (!this.open || !this.releaseRide || !this.isListening(session)) {
+      return;
+    }
+    this.rideConversationActive = true;
+    if (this.onDemandRide) {
+      this.beginOnDemandTurn(session, resetSession);
+    } else {
+      if (resetSession) {
+        this.resetSessionForRide();
+      }
+      this.endpointer.reset();
+      voiceModeStore.setLastError(null);
+      this.commandDeadline = 0;
+      voiceModeStore.setRide('command');
+      traceRoute();
+    }
+  }
+
   private handleEnt(session: number) {
     if (!this.releaseRide) {
       this.exit('ent');
     } else if (this.turn) {
+      this.clearPendingEnt();
       this.rideConversationActive = false;
       this.turn.interrupt();
     } else if (this.activatingTurn) {
+      this.clearPendingEnt();
       this.rideConversationActive = false;
       this.activatingTurn = false;
       this.endOnDemandSession('ent_cancel_activating');
       voiceModeStore.setRide('waiting');
     } else if (this.isListening(session)) {
       if (voiceModeStore.ride === 'command' || this.rideConversationActive) {
+        this.clearPendingEnt();
         this.rideConversationActive = false;
         this.expireCommand('entClose');
       } else if (voiceModeStore.ride === 'waiting') {
-        this.rideConversationActive = true;
-        if (this.onDemandRide) {
-          this.beginOnDemandTurn(session, true);
+        if (this.pendingEntTimer !== null) {
+          // Double tap ENT: cancel pending fresh-chat start and resume the last session.
+          this.clearPendingEnt();
+          vtrace('ent.double', {action: 'resume'});
+          this.startRideConversation(session, false);
         } else {
-          chatSessionStore.resetActiveSession();
-          this.endpointer.reset();
-          voiceModeStore.setLastError(null);
-          this.commandDeadline = 0;
-          voiceModeStore.setRide('command');
-          traceRoute();
+          // Single tap ENT: wait briefly to distinguish from double tap, then start fresh.
+          this.pendingEntTimer = setTimeout(() => {
+            this.pendingEntTimer = null;
+            vtrace('ent.single', {action: 'fresh'});
+            this.startRideConversation(session, true);
+          }, ENT_DOUBLE_TAP_WINDOW_MS);
         }
       }
     }
@@ -489,7 +541,7 @@ class VoiceModeController {
       return;
     }
     if (resetSession) {
-      chatSessionStore.resetActiveSession();
+      this.resetSessionForRide();
     }
     this.activatingTurn = true;
     this.endpointer.reset();
@@ -501,10 +553,53 @@ class VoiceModeController {
       resetSession,
     });
     try {
-      const snapshot = await voiceSession.beginTurn(
-        voiceModeStore.voiceAudioMode,
-        voiceModeStore.useA2DPForDockedTTS,
-      );
+      // Wait for CallKit async deactivation if the previous conversation is
+      // still tearing down (prevents SESSION_BUSY on a quick 3rd ENT press).
+      if (this.nativeCoordinatorState === 'ending') {
+        await this.waitForNativeIdle(2500);
+        if (
+          !this.activatingTurn ||
+          !this.open ||
+          session !== this.session ||
+          !this.isListening(session)
+        ) {
+          this.activatingTurn = false;
+          this.rideConversationActive = false;
+          voiceModeStore.setCoordinatorState('idle', null);
+          return;
+        }
+      }
+      let snapshot;
+      try {
+        snapshot = await voiceSession.beginTurn(
+          voiceModeStore.voiceAudioMode,
+          voiceModeStore.useA2DPForDockedTTS,
+        );
+      } catch (firstErr) {
+        const msg =
+          firstErr instanceof Error ? firstErr.message : String(firstErr);
+        if (msg.includes('SESSION_BUSY') || msg.includes('ending')) {
+          vtrace('session.begin.retry', {err: msg});
+          await this.waitForNativeIdle(2500);
+          if (
+            !this.activatingTurn ||
+            !this.open ||
+            session !== this.session ||
+            !this.isListening(session)
+          ) {
+            this.activatingTurn = false;
+            this.rideConversationActive = false;
+            voiceModeStore.setCoordinatorState('idle', null);
+            return;
+          }
+          snapshot = await voiceSession.beginTurn(
+            voiceModeStore.voiceAudioMode,
+            voiceModeStore.useA2DPForDockedTTS,
+          );
+        } else {
+          throw firstErr;
+        }
+      }
       if (
         !this.activatingTurn ||
         !this.open ||
@@ -540,6 +635,26 @@ class VoiceModeController {
     }
   }
 
+  private waitForNativeIdle(timeoutMs: number): Promise<void> {
+    if (this.nativeCoordinatorState === 'idle') {
+      return Promise.resolve();
+    }
+    return new Promise<void>(resolve => {
+      let settled = false;
+      const done = () => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        clearTimeout(timer);
+        this.nativeIdleWaiters = this.nativeIdleWaiters.filter(w => w !== done);
+        resolve();
+      };
+      const timer = setTimeout(done, timeoutMs);
+      this.nativeIdleWaiters.push(done);
+    });
+  }
+
   private endOnDemandSession(reason: string): void {
     if (!this.onDemandRide) {
       return;
@@ -560,6 +675,11 @@ class VoiceModeController {
       hondaBTU.setRideActive(true);
     } else {
       this.offSessionState = voiceSession.observe(snapshot => {
+        this.nativeCoordinatorState = snapshot.state;
+        if (snapshot.state === 'idle' && this.nativeIdleWaiters.length > 0) {
+          const waiters = this.nativeIdleWaiters.splice(0);
+          waiters.forEach(w => w());
+        }
         if (this.session === session) {
           voiceModeStore.setCoordinatorState(snapshot.state, snapshot.pipeline);
           vtrace('session.state', {
@@ -600,6 +720,8 @@ class VoiceModeController {
       this.onDemandRide = false;
       this.rideConversationActive = false;
       this.activatingTurn = false;
+      this.nativeCoordinatorState = 'idle';
+      this.nativeIdleWaiters.splice(0).forEach(w => w());
       voiceModeStore.setCoordinatorState('idle', null);
       modelStore.enableAutoRelease(reason);
       voiceModeStore.enableAutoRelease(reason);
@@ -608,6 +730,7 @@ class VoiceModeController {
   }
 
   private handleEntInterruption(): void {
+    this.clearPendingEnt();
     this.clearEndpointTimer();
     this.rideConversationActive = false;
     this.activatingTurn = false;
@@ -637,6 +760,7 @@ class VoiceModeController {
       return this.exiting ?? Promise.resolve();
     }
     this.open = false;
+    this.clearPendingEnt();
     this.rideConversationActive = false;
     this.session++;
     this.micRetried = false;
@@ -1148,7 +1272,12 @@ export function useVoiceMode({
           modelId === prevModelId &&
           contextId === prevContextId &&
           controller.isCreatingChat;
-        if (!sessionCreatedBySend) {
+        const resetByRide =
+          sessionId == null &&
+          modelId === prevModelId &&
+          contextId === prevContextId &&
+          controller.isResettingForRide;
+        if (!sessionCreatedBySend && !resetByRide) {
           controller.exit('chat_changed');
         }
       },

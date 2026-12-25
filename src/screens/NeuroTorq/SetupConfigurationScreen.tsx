@@ -250,9 +250,10 @@ export const SetupConfigurationScreen: React.FC = observer(() => {
         </Card.Content>
 
         {scannerExpanded ? (
-          <View style={styles.embeddedScanner}>
+          <View>
             <Divider />
             <ScannerScreen
+              embedded
               bleState={telemetryStore.bleState}
               scanning={telemetryStore.isScanning}
               devices={telemetryStore.devices}
@@ -555,9 +556,6 @@ const styles = StyleSheet.create({
   },
   buttonContent: {
     minHeight: 42,
-  },
-  embeddedScanner: {
-    maxHeight: 480,
   },
   listSection: {
     marginVertical: 0,

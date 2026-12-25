@@ -191,10 +191,14 @@ describe('useVoiceMode on-demand VoiceSessionCoordinator path', () => {
     mockVoiceModeStore.setVoiceAudioMode('callKitHFP');
     mockVoiceModeStore.setUseA2DPForDockedTTS(false);
 
-    // 1st ENT press: starts a new conversation and activates audio.
+    // 1st ENT press (single tap): starts a new conversation after double-tap window.
     await act(async () => {
       onEnt?.();
     });
+    await waitFor(
+      () => expect(voiceSession.beginTurn).toHaveBeenCalledTimes(1),
+      {timeout: 2500},
+    );
 
     expect(chatSessionStore.resetActiveSession).toHaveBeenCalledTimes(1);
     expect(voiceSession.beginTurn).toHaveBeenCalledWith('callKitHFP', false);
@@ -243,15 +247,51 @@ describe('useVoiceMode on-demand VoiceSessionCoordinator path', () => {
     expect(mockVoiceModeStore.ride).toBe('waiting');
     expect(mockVoiceModeStore.coordinatorState).toBe('idle');
 
-    // 3rd ENT press after closing starts a BRAND-NEW conversation.
+    // Simulate an active chat session so resetActiveSession triggers the
+    // real MobX activeSessionId reaction (session-1 -> null).
+    chatSessionStore.activeSessionId = 'session-1';
+    const origReset = chatSessionStore.resetActiveSession;
+    (chatSessionStore.resetActiveSession as jest.Mock).mockImplementation(
+      () => {
+        chatSessionStore.activeSessionId = null;
+      },
+    );
+
+    // Single ENT press after closing starts a BRAND-NEW conversation WITHOUT
+    // triggering disposeChatWatch to exit Ride Voice!
     await act(async () => {
       onEnt?.();
     });
+    await waitFor(
+      () =>
+        expect(chatSessionStore.resetActiveSession).toHaveBeenCalledTimes(2),
+      {timeout: 2500},
+    );
+    await waitFor(
+      () => expect(chatSessionStore.resetActiveSession).toHaveBeenCalledTimes(2),
+      {timeout: 2500},
+    );
 
-    expect(chatSessionStore.resetActiveSession).toHaveBeenCalledTimes(2);
+    expect(mockVoiceModeStore.phase).toBe('listening');
     expect(mockVoiceModeStore.ride).toBe('command');
     expect(mockVoiceModeStore.coordinatorState).toBe('listening');
     await waitFor(() => expect(AudioRecord.start).toHaveBeenCalledTimes(3));
+
+    // Close again and double-tap ENT to RESUME the last session (no reset).
+    act(() => {
+      onEnt?.();
+    });
+    expect(mockVoiceModeStore.ride).toBe('waiting');
+    chatSessionStore.activeSessionId = 'session-2';
+    await act(async () => {
+      onEnt?.();
+      onEnt?.();
+    });
+    expect(chatSessionStore.resetActiveSession).toHaveBeenCalledTimes(2);
+    expect(chatSessionStore.activeSessionId).toBe('session-2');
+    expect(mockVoiceModeStore.ride).toBe('command');
+    await waitFor(() => expect(AudioRecord.start).toHaveBeenCalledTimes(4));
+    chatSessionStore.resetActiveSession = origReset;
   });
 
   it('stays armed in background and cancels cleanly when ENT fires during activation', async () => {
@@ -276,12 +316,14 @@ describe('useVoiceMode on-demand VoiceSessionCoordinator path', () => {
     });
     expect(mockVoiceModeStore.phase).toBe('listening');
 
+    // Double-tap starts immediately without waiting for the 1200ms single-tap timer.
     act(() => {
+      onEnt?.();
       onEnt?.();
     });
     expect(mockVoiceModeStore.coordinatorState).toBe('activating');
 
-    // Second ENT tap while activating cancels cleanly.
+    // ENT tap while activating cancels cleanly.
     act(() => {
       onEnt?.();
     });
@@ -303,6 +345,7 @@ describe('useVoiceMode on-demand VoiceSessionCoordinator path', () => {
     await enterRide();
 
     await act(async () => {
+      onEnt?.();
       onEnt?.();
     });
 

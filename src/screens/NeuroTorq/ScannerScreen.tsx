@@ -48,6 +48,8 @@ interface Props {
   onSelectTx: (ch: CharacteristicInfo) => void;
   onToggleWriteWithoutResponse: (value: boolean) => void;
   onInitializeElm: () => void;
+  /** When true, renders without an outer ScrollView (safe inside parent ScrollView). */
+  embedded?: boolean;
 }
 
 export function ScannerScreen({
@@ -69,6 +71,7 @@ export function ScannerScreen({
   onSelectTx,
   onToggleWriteWithoutResponse,
   onInitializeElm,
+  embedded = false,
 }: Props): React.JSX.Element {
   const theme = useTheme();
 
@@ -83,11 +86,8 @@ export function ScannerScreen({
 
   const canScan = bleState === 'on' && !connectedDevice;
 
-  return (
-    <ScrollView
-      style={[styles.container, {backgroundColor: theme.colors.background}]}
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled">
+  const content = (
+    <>
       {statusMessage ? (
         <Surface
           elevation={0}
@@ -470,6 +470,19 @@ export function ScannerScreen({
           })}
         </>
       )}
+    </>
+  );
+
+  if (embedded) {
+    return <View style={styles.embeddedContent}>{content}</View>;
+  }
+
+  return (
+    <ScrollView
+      style={[styles.container, {backgroundColor: theme.colors.background}]}
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled">
+      {content}
     </ScrollView>
   );
 }
@@ -477,6 +490,7 @@ export function ScannerScreen({
 const styles = StyleSheet.create({
   container: {flex: 1},
   content: {padding: 16, gap: 14, paddingBottom: 36},
+  embeddedContent: {padding: 16, gap: 12},
   flex1: {flex: 1},
   flexShrink: {flexShrink: 1},
   banner: {

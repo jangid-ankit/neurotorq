@@ -14,11 +14,25 @@ import {useVoiceModeControls} from '../VoiceModeView/controls';
 
 type LinkTone = 'off' | 'pending' | 'ready' | 'error';
 
-function getHondaTone(info: HondaState | undefined): LinkTone {
-  if (!hondaBTU.supported || !info || !info.enabled) {
+function getHondaTone(
+  info: HondaState | undefined,
+  phoneBtOff: boolean,
+): LinkTone {
+  if (phoneBtOff || !hondaBTU.supported || !info || !info.enabled) {
     return 'off';
   }
   const raw = (info.state || '').toLowerCase();
+  if (
+    !raw ||
+    raw === 'off' ||
+    raw.includes('disconnect') ||
+    raw.includes('unavailable') ||
+    raw.includes('bluetooth off') ||
+    raw.includes('powered off') ||
+    raw.includes('resetting')
+  ) {
+    return 'off';
+  }
   if (raw.includes('ready')) {
     return 'ready';
   }
@@ -28,7 +42,10 @@ function getHondaTone(info: HondaState | undefined): LinkTone {
   return 'pending';
 }
 
-function getObdTone(): LinkTone {
+function getObdTone(phoneBtOff: boolean): LinkTone {
+  if (phoneBtOff) {
+    return 'off';
+  }
   if (telemetryStore.errorMessage && !telemetryStore.connectedDeviceId) {
     return 'error';
   }
@@ -85,8 +102,12 @@ export const LiveBikeBar: React.FC = observer(() => {
   const voiceActive = voiceModeStore.isOpen || voiceModeStore.ride !== 'off';
   const hasModel = Boolean(modelStore.context && modelStore.activeModel);
 
-  const btTone = getHondaTone(hondaInfo);
-  const obdTone = getObdTone();
+  const phoneBtOff =
+    telemetryStore.bleState === 'off' ||
+    telemetryStore.bleState === 'unauthorized' ||
+    telemetryStore.bleState === 'unsupported';
+  const btTone = getHondaTone(hondaInfo, phoneBtOff);
+  const obdTone = getObdTone(phoneBtOff);
   const bothReady = btTone === 'ready' && obdTone === 'ready';
 
   const isDark = theme.dark;
