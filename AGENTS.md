@@ -27,6 +27,11 @@ iOS-only, offline-first motorcycle voice assistant (React Native, TypeScript, Mo
 - Inspect `git diff --stat` when code context is needed; prefer targeted file reads over broad repo scans.
 - On a feature branch off `main`, keep commits logical and verify on device/simulator without claiming unrun checks.
 
+## UI Convention (React Native Paper MD3)
+- Use `react-native-paper` v5 MD3 primitives (`Surface`, `Card`, `Button`, `Chip`, `SegmentedButtons`, `List.Item`, `List.Accordion`, `Switch`, `Text`, `TextInput`) with `useTheme()` tokens (`theme.colors.*`).
+- Do not introduce raw RN `Button`/`Switch` or hardcoded hex colors from `src/screens/NeuroTorq/theme.ts` (keep `monoFont` for hex/telemetry readouts).
+- Keep daily riding controls on the primary Chat bar (`LiveBikeBar`) and one-time bike/OBD2/AI/diagnostics setup in `SetupConfigurationScreen`.
+
 ## Handoff Protocol
 Whenever the user types `handoff`, overwrite `.ai/STATE.md` using the strict schema below (under 100 lines) and stop immediately:
 - `## Goal` (1–2 lines)

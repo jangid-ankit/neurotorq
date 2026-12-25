@@ -56,6 +56,7 @@ import {
 } from './src/screens';
 import {NeuroTorqRideTab} from './src/screens/NeuroTorq/NeuroTorqRideTab';
 import {NeuroTorqScannerTab} from './src/screens/NeuroTorq/NeuroTorqScannerTab';
+import {SetupConfigurationScreen} from './src/screens/NeuroTorq/SetupConfigurationScreen';
 
 // Check if app is in debug mode
 const isDebugMode = __DEV__;
@@ -160,11 +161,22 @@ const App = observer(() => {
                           }}
                         />
                         <Drawer.Screen
+                          name={ROUTES.SETUP}
+                          component={gestureHandlerRootHOC(
+                            SetupConfigurationScreen,
+                          )}
+                          options={{
+                            headerStyle: styles.headerWithoutDivider,
+                            title: 'Setup Configuration',
+                          }}
+                        />
+                        <Drawer.Screen
                           name={ROUTES.SCANNER}
                           component={gestureHandlerRootHOC(NeuroTorqScannerTab)}
                           options={{
                             headerStyle: styles.headerWithoutDivider,
                             title: 'OBD2 Scanner & Console',
+                            drawerItemStyle: {display: 'none'},
                           }}
                         />
                         <Drawer.Screen

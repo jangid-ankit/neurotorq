@@ -1,13 +1,17 @@
 import React from 'react';
+import {ScrollView, StyleSheet, View} from 'react-native';
 import {
   ActivityIndicator,
-  Pressable,
-  ScrollView,
-  StyleSheet,
+  Button,
+  Card,
+  Chip,
   Switch,
   Text,
-  View,
-} from 'react-native';
+} from 'react-native-paper';
+
+import {Surface} from '../../components/ui';
+
+import {useTheme} from '../../hooks';
 import {
   isObdCandidateName,
   isRxCharacteristic,
@@ -22,8 +26,8 @@ import {
   GattProfile,
   UartEndpoints,
 } from '../../bluetooth/types';
-import { ElmInitReport } from '../../obd/types';
-import { colors, monoFont } from './theme';
+import {ElmInitReport} from '../../obd/types';
+import {monoFont} from './theme';
 
 interface Props {
   bleState: BleAdapterState;
@@ -66,6 +70,8 @@ export function ScannerScreen({
   onToggleWriteWithoutResponse,
   onInitializeElm,
 }: Props): React.JSX.Element {
+  const theme = useTheme();
+
   const sortedDevices = [...devices].sort((a, b) => {
     const aCand = isObdCandidateName(a.name) ? 1 : 0;
     const bCand = isObdCandidateName(b.name) ? 1 : 0;
@@ -79,315 +85,387 @@ export function ScannerScreen({
 
   return (
     <ScrollView
-      style={styles.container}
+      style={[styles.container, {backgroundColor: theme.colors.background}]}
       contentContainerStyle={styles.content}
       keyboardShouldPersistTaps="handled">
       {statusMessage ? (
-        <View style={styles.banner}>
-          <Text style={styles.bannerText}>{statusMessage}</Text>
-        </View>
+        <Surface
+          elevation={0}
+          style={[
+            styles.banner,
+            {backgroundColor: theme.colors.primaryContainer},
+          ]}>
+          <Text
+            variant="bodySmall"
+            style={{color: theme.colors.onPrimaryContainer}}>
+            {statusMessage}
+          </Text>
+        </Surface>
       ) : null}
 
       {!connectedDevice ? (
         <>
-          <View style={styles.actionsRow}>
-            <Pressable
-              style={[
-                styles.primaryButton,
-                !canScan && !scanning && styles.buttonDisabled,
-              ]}
-              disabled={!canScan && !scanning}
-              onPress={scanning ? onStopScan : onScan}>
-              {scanning ? (
-                <ActivityIndicator color="#FFFFFF" size="small" />
-              ) : null}
-              <Text style={styles.primaryButtonText}>
-                {scanning ? 'Stop Scan' : 'Scan Nearby BLE (8s)'}
-              </Text>
-            </Pressable>
-          </View>
+          <Button
+            mode="contained"
+            icon={scanning ? 'stop' : 'bluetooth-audio'}
+            loading={scanning}
+            disabled={!canScan && !scanning}
+            onPress={scanning ? onStopScan : onScan}
+            contentStyle={styles.primaryContent}>
+            {scanning ? 'Stop Scan' : 'Scan Nearby BLE (8s)'}
+          </Button>
 
-          <Text style={styles.sectionTitle}>
+          <Text
+            variant="labelMedium"
+            style={[
+              styles.sectionTitle,
+              {color: theme.colors.onSurfaceVariant},
+            ]}>
             Discovered Devices ({sortedDevices.length})
           </Text>
 
           {sortedDevices.length === 0 ? (
-            <View style={styles.emptyCard}>
-              <Text style={styles.emptyTitle}>
-                {scanning
-                  ? 'Scanning for BLE peripherals…'
-                  : 'No devices scanned yet'}
-              </Text>
-              <Text style={styles.emptyHint}>
-                Turn bike ignition ON, force-quit CarScanner, then tap Scan.
-                Both named and unnamed BLE devices will appear here.
-              </Text>
-            </View>
+            <Card mode="outlined">
+              <Card.Content style={styles.emptyCard}>
+                <Text variant="titleSmall">
+                  {scanning
+                    ? 'Scanning for BLE peripherals…'
+                    : 'No devices scanned yet'}
+                </Text>
+                <Text
+                  variant="bodySmall"
+                  style={{color: theme.colors.onSurfaceVariant}}>
+                  Turn bike ignition ON, force-quit CarScanner, then tap Scan.
+                  Both named and unnamed BLE devices will appear here.
+                </Text>
+              </Card.Content>
+            </Card>
           ) : (
             sortedDevices.map(device => {
               const isCandidate = isObdCandidateName(device.name);
               const isConnecting = connectingDeviceId === device.id;
               return (
-                <Pressable
+                <Card
                   key={device.id}
-                  style={[
-                    styles.deviceCard,
-                    isCandidate && styles.deviceCardHighlight,
-                  ]}
+                  mode="outlined"
+                  onPress={() => onConnect(device)}
                   disabled={connectingDeviceId !== null}
-                  onPress={() => onConnect(device)}>
-                  <View style={styles.deviceHeader}>
-                    <View style={styles.deviceNameRow}>
-                      <Text
-                        style={[
-                          styles.deviceName,
-                          !device.name && styles.deviceNameMuted,
-                        ]}
-                        numberOfLines={1}>
-                        {device.name ?? '(Unnamed BLE Device)'}
-                      </Text>
-                      {isCandidate ? (
-                        <View style={styles.badge}>
-                          <Text style={styles.badgeText}>OBD?</Text>
-                        </View>
-                      ) : null}
+                  style={
+                    isCandidate
+                      ? {borderColor: theme.colors.primary}
+                      : undefined
+                  }>
+                  <Card.Content style={styles.deviceCard}>
+                    <View style={styles.deviceHeader}>
+                      <View style={styles.deviceNameRow}>
+                        <Text
+                          variant="titleSmall"
+                          numberOfLines={1}
+                          style={[
+                            styles.flexShrink,
+                            !device.name && {
+                              color: theme.colors.onSurfaceVariant,
+                              fontStyle: 'italic',
+                            },
+                          ]}>
+                          {device.name ?? '(Unnamed BLE Device)'}
+                        </Text>
+                        {isCandidate ? <Chip compact>OBD?</Chip> : null}
+                      </View>
+                      {isConnecting ? (
+                        <ActivityIndicator size="small" />
+                      ) : (
+                        <Text
+                          variant="bodySmall"
+                          style={[
+                            styles.monoSmall,
+                            {color: theme.colors.onSurfaceVariant},
+                          ]}>
+                          {device.rssi} dBm
+                        </Text>
+                      )}
                     </View>
-                    {isConnecting ? (
-                      <ActivityIndicator color={colors.accent} size="small" />
-                    ) : (
-                      <Text style={styles.rssi}>{device.rssi} dBm</Text>
-                    )}
-                  </View>
 
-                  <Text style={styles.monoSmall} numberOfLines={1}>
-                    ID: {device.id}
-                  </Text>
-                  {device.serviceUUIDs.length > 0 ? (
-                    <Text style={styles.monoSmall} numberOfLines={2}>
-                      SVC: {device.serviceUUIDs.map(normalizeUuid).join(', ')}
+                    <Text
+                      variant="bodySmall"
+                      style={[
+                        styles.monoSmall,
+                        {color: theme.colors.onSurfaceVariant},
+                      ]}
+                      numberOfLines={1}>
+                      ID: {device.id}
                     </Text>
-                  ) : null}
-                </Pressable>
+                    {device.serviceUUIDs.length > 0 ? (
+                      <Text
+                        variant="bodySmall"
+                        style={[
+                          styles.monoSmall,
+                          {color: theme.colors.onSurfaceVariant},
+                        ]}
+                        numberOfLines={2}>
+                        SVC: {device.serviceUUIDs.map(normalizeUuid).join(', ')}
+                      </Text>
+                    ) : null}
+                  </Card.Content>
+                </Card>
               );
             })
           )}
         </>
       ) : (
         <>
-          <View style={styles.card}>
-            <View style={styles.rowBetween}>
+          <Card mode="outlined">
+            <Card.Content style={styles.rowBetween}>
               <View style={styles.flex1}>
-                <Text style={styles.connectedLabel}>CONNECTED (BLE)</Text>
-                <Text style={styles.connectedName}>
+                <Text
+                  variant="labelSmall"
+                  style={{color: theme.colors.primary}}>
+                  CONNECTED (BLE)
+                </Text>
+                <Text variant="titleMedium">
                   {connectedDevice.name ?? '(Unnamed BLE Device)'}
                 </Text>
-                <Text style={styles.monoSmall}>{connectedDevice.id}</Text>
-              </View>
-              <Pressable style={styles.dangerButton} onPress={onDisconnect}>
-                <Text style={styles.dangerButtonText}>Disconnect</Text>
-              </Pressable>
-            </View>
-          </View>
-
-          <View style={styles.card}>
-            <Text style={styles.cardTitle}>Selected UART Endpoints</Text>
-            {endpoints ? (
-              <>
-                <Text style={styles.endpointLine}>
-                  RX (Notify):{' '}
-                  <Text style={styles.monoHighlight}>
-                    {normalizeUuid(endpoints.rx.serviceUUID)} /{' '}
-                    {normalizeUuid(endpoints.rx.characteristicUUID)}
-                  </Text>
-                </Text>
-                <Text style={styles.endpointLine}>
-                  TX (Write):{' '}
-                  <Text style={styles.monoHighlight}>
-                    {normalizeUuid(endpoints.tx.serviceUUID)} /{' '}
-                    {normalizeUuid(endpoints.tx.characteristicUUID)}
-                  </Text>
-                </Text>
-                <Text style={styles.hintText}>{endpoints.reason}</Text>
-
-                <View style={styles.switchRow}>
-                  <Text style={styles.switchLabel}>Write Without Response</Text>
-                  <Switch
-                    value={endpoints.writeWithoutResponse}
-                    onValueChange={onToggleWriteWithoutResponse}
-                    trackColor={{ false: colors.border, true: colors.accent }}
-                    thumbColor="#FFFFFF"
-                  />
-                </View>
-
-                <Pressable
+                <Text
+                  variant="bodySmall"
                   style={[
-                    styles.primaryButton,
-                    styles.initButton,
-                    initializing && styles.buttonDisabled,
-                  ]}
-                  disabled={initializing}
-                  onPress={onInitializeElm}>
-                  {initializing ? (
-                    <ActivityIndicator color="#FFFFFF" size="small" />
-                  ) : null}
-                  <Text style={styles.primaryButtonText}>
+                    styles.monoSmall,
+                    {color: theme.colors.onSurfaceVariant},
+                  ]}>
+                  {connectedDevice.id}
+                </Text>
+              </View>
+              <Button
+                mode="outlined"
+                textColor={theme.colors.error}
+                onPress={onDisconnect}>
+                Disconnect
+              </Button>
+            </Card.Content>
+          </Card>
+
+          <Card mode="outlined">
+            <Card.Content style={styles.cardBody}>
+              <Text variant="titleSmall">Selected UART Endpoints</Text>
+              {endpoints ? (
+                <>
+                  <Text
+                    variant="bodySmall"
+                    style={{color: theme.colors.onSurfaceVariant}}>
+                    RX (Notify):{' '}
+                    <Text variant="bodySmall" style={styles.monoHighlight}>
+                      {normalizeUuid(endpoints.rx.serviceUUID)} /{' '}
+                      {normalizeUuid(endpoints.rx.characteristicUUID)}
+                    </Text>
+                  </Text>
+                  <Text
+                    variant="bodySmall"
+                    style={{color: theme.colors.onSurfaceVariant}}>
+                    TX (Write):{' '}
+                    <Text variant="bodySmall" style={styles.monoHighlight}>
+                      {normalizeUuid(endpoints.tx.serviceUUID)} /{' '}
+                      {normalizeUuid(endpoints.tx.characteristicUUID)}
+                    </Text>
+                  </Text>
+                  <Text
+                    variant="bodySmall"
+                    style={{color: theme.colors.onSurfaceVariant}}>
+                    {endpoints.reason}
+                  </Text>
+
+                  <View style={styles.rowBetween}>
+                    <Text variant="bodyMedium">Write Without Response</Text>
+                    <Switch
+                      value={endpoints.writeWithoutResponse}
+                      onValueChange={onToggleWriteWithoutResponse}
+                    />
+                  </View>
+
+                  <Button
+                    mode="contained"
+                    loading={initializing}
+                    disabled={initializing}
+                    onPress={onInitializeElm}
+                    contentStyle={styles.primaryContent}>
                     {initializing
                       ? 'Initializing ELM327…'
                       : 'Initialize ELM327 (AT Init + 0100)'}
-                  </Text>
-                </Pressable>
-              </>
-            ) : (
-              <Text style={styles.warningText}>
-                No UART pair auto-detected. Tap a Notify/Indicate characteristic
-                below as RX and a Write characteristic as TX.
-              </Text>
-            )}
-          </View>
+                  </Button>
+                </>
+              ) : (
+                <Text variant="bodySmall" style={{color: theme.colors.error}}>
+                  No UART pair auto-detected. Tap a Notify/Indicate
+                  characteristic below as RX and a Write characteristic as TX.
+                </Text>
+              )}
+            </Card.Content>
+          </Card>
 
           {initReport ? (
-            <View style={styles.card}>
-              <View style={styles.rowBetween}>
-                <Text style={styles.cardTitle}>ELM327 Init Report</Text>
-                <View
-                  style={[
-                    styles.pill,
-                    initReport.ecuConnected
-                      ? styles.pillSuccess
-                      : styles.pillWarning,
-                  ]}>
-                  <Text
-                    style={[
-                      styles.pillText,
-                      initReport.ecuConnected
-                        ? styles.textSuccess
-                        : styles.textWarning,
-                    ]}>
+            <Card mode="outlined">
+              <Card.Content style={styles.cardBody}>
+                <View style={styles.rowBetween}>
+                  <Text variant="titleSmall">ELM327 Init Report</Text>
+                  <Chip
+                    compact
+                    style={{
+                      backgroundColor: initReport.ecuConnected
+                        ? theme.colors.primaryContainer
+                        : theme.colors.errorContainer,
+                    }}
+                    textStyle={{
+                      color: initReport.ecuConnected
+                        ? theme.colors.onPrimaryContainer
+                        : theme.colors.onErrorContainer,
+                    }}>
                     {initReport.ecuConnected ? 'ECU LINKED' : 'NO ECU LINK'}
-                  </Text>
+                  </Chip>
                 </View>
-              </View>
 
-              {initReport.adapterVersion ? (
-                <Text style={styles.metaText}>
-                  Adapter: {initReport.adapterVersion}
-                </Text>
-              ) : null}
-              {initReport.protocol ? (
-                <Text style={styles.metaText}>
-                  Protocol: {initReport.protocol}
-                </Text>
-              ) : null}
-              {Object.entries(initReport.supportedPidBlocks).map(([cmd, list]) => (
-                <Text key={cmd} style={styles.monoSmall}>
-                  {cmd}:{' '}
-                  {list
-                    .map(p => p.toString(16).toUpperCase().padStart(2, '0'))
-                    .join(' ')}
-                </Text>
-              ))}
-              {initReport.supportedPids.length > 0 ? (
-                <Text style={styles.metaText}>
-                  Total pollable PIDs discovered: {initReport.supportedPids.length}
-                </Text>
-              ) : null}
-
-              <View style={styles.stepsList}>
-                {initReport.steps.map(step => (
-                  <View key={step.command} style={styles.stepRow}>
-                    <Text style={styles.stepCmd}>{step.command}</Text>
+                {initReport.adapterVersion ? (
+                  <Text variant="bodySmall">
+                    Adapter: {initReport.adapterVersion}
+                  </Text>
+                ) : null}
+                {initReport.protocol ? (
+                  <Text variant="bodySmall">
+                    Protocol: {initReport.protocol}
+                  </Text>
+                ) : null}
+                {Object.entries(initReport.supportedPidBlocks).map(
+                  ([cmd, list]) => (
                     <Text
+                      key={cmd}
+                      variant="bodySmall"
                       style={[
-                        styles.stepStatus,
-                        step.ok
-                          ? styles.textSuccess
-                          : step.optional
-                          ? styles.textWarning
-                          : styles.textDanger,
+                        styles.monoSmall,
+                        {color: theme.colors.onSurfaceVariant},
                       ]}>
-                      {step.ok
-                        ? 'OK'
-                        : `${step.error ?? 'ERR'}${step.optional ? ' (opt)' : ''}`}
+                      {cmd}:{' '}
+                      {list
+                        .map(p => p.toString(16).toUpperCase().padStart(2, '0'))
+                        .join(' ')}
                     </Text>
-                    <Text style={styles.stepRaw} numberOfLines={1}>
-                      {step.raw.replace(/\r/g, '\\r').replace(/\n/g, '\\n')}
-                    </Text>
-                  </View>
-                ))}
-              </View>
-            </View>
+                  ),
+                )}
+                {initReport.supportedPids.length > 0 ? (
+                  <Text variant="bodySmall">
+                    Total pollable PIDs discovered:{' '}
+                    {initReport.supportedPids.length}
+                  </Text>
+                ) : null}
+
+                <View style={styles.stepsList}>
+                  {initReport.steps.map(step => (
+                    <View key={step.command} style={styles.stepRow}>
+                      <Text variant="bodySmall" style={styles.stepCmd}>
+                        {step.command}
+                      </Text>
+                      <Text
+                        variant="bodySmall"
+                        style={[
+                          styles.stepStatus,
+                          {
+                            color: step.ok
+                              ? theme.colors.primary
+                              : theme.colors.error,
+                          },
+                        ]}>
+                        {step.ok
+                          ? 'OK'
+                          : `${step.error ?? 'ERR'}${step.optional ? ' (opt)' : ''}`}
+                      </Text>
+                      <Text
+                        variant="bodySmall"
+                        style={[
+                          styles.stepRaw,
+                          {color: theme.colors.onSurfaceVariant},
+                        ]}
+                        numberOfLines={1}>
+                        {step.raw.replace(/\r/g, '\\r').replace(/\n/g, '\\n')}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+              </Card.Content>
+            </Card>
           ) : null}
 
-          <Text style={styles.sectionTitle}>
+          <Text
+            variant="labelMedium"
+            style={[
+              styles.sectionTitle,
+              {color: theme.colors.onSurfaceVariant},
+            ]}>
             GATT Characteristics ({gattProfile?.characteristics.length ?? 0})
           </Text>
-          <Text style={styles.hintText}>
-            Tap RX/TX pills to manually override endpoints if needed.
+          <Text
+            variant="bodySmall"
+            style={{color: theme.colors.onSurfaceVariant}}>
+            Tap RX/TX chips to manually override endpoints if needed.
           </Text>
 
           {gattProfile?.characteristics.map(ch => {
             const isRx =
               endpoints !== null &&
               uuidsEqual(endpoints.rx.serviceUUID, ch.serviceUUID) &&
-              uuidsEqual(endpoints.rx.characteristicUUID, ch.characteristicUUID);
+              uuidsEqual(
+                endpoints.rx.characteristicUUID,
+                ch.characteristicUUID,
+              );
             const isTx =
               endpoints !== null &&
               uuidsEqual(endpoints.tx.serviceUUID, ch.serviceUUID) &&
-              uuidsEqual(endpoints.tx.characteristicUUID, ch.characteristicUUID);
+              uuidsEqual(
+                endpoints.tx.characteristicUUID,
+                ch.characteristicUUID,
+              );
             const canRx = isRxCharacteristic(ch);
             const canTx = isTxCharacteristic(ch);
 
             return (
-              <View
+              <Card
                 key={`${ch.serviceUUID}-${ch.characteristicUUID}`}
-                style={styles.gattCard}>
-                <Text style={styles.monoHighlight}>
-                  SVC {normalizeUuid(ch.serviceUUID)} → CHR{' '}
-                  {normalizeUuid(ch.characteristicUUID)}
-                </Text>
-                <Text style={styles.monoSmall}>
-                  {ch.serviceUUID} / {ch.characteristicUUID}
-                </Text>
-                <Text style={styles.propsText}>
-                  {ch.properties.length > 0
-                    ? ch.properties.join(', ')
-                    : '(no properties)'}
-                </Text>
-                <View style={styles.gattButtons}>
-                  {canRx ? (
-                    <Pressable
-                      style={[
-                        styles.chipButton,
-                        isRx && styles.chipButtonActive,
-                      ]}
-                      onPress={() => onSelectRx(ch)}>
-                      <Text
-                        style={[
-                          styles.chipButtonText,
-                          isRx && styles.chipButtonTextActive,
-                        ]}>
+                mode="outlined">
+                <Card.Content style={styles.deviceCard}>
+                  <Text variant="bodySmall" style={styles.monoHighlight}>
+                    SVC {normalizeUuid(ch.serviceUUID)} → CHR{' '}
+                    {normalizeUuid(ch.characteristicUUID)}
+                  </Text>
+                  <Text
+                    variant="bodySmall"
+                    style={[
+                      styles.monoSmall,
+                      {color: theme.colors.onSurfaceVariant},
+                    ]}>
+                    {ch.serviceUUID} / {ch.characteristicUUID}
+                  </Text>
+                  <Text
+                    variant="bodySmall"
+                    style={{color: theme.colors.primary}}>
+                    {ch.properties.length > 0
+                      ? ch.properties.join(', ')
+                      : '(no properties)'}
+                  </Text>
+                  <View style={styles.gattButtons}>
+                    {canRx ? (
+                      <Chip
+                        compact
+                        selected={isRx}
+                        onPress={() => onSelectRx(ch)}>
                         {isRx ? 'RX ✓' : 'Set RX'}
-                      </Text>
-                    </Pressable>
-                  ) : null}
-                  {canTx ? (
-                    <Pressable
-                      style={[
-                        styles.chipButton,
-                        isTx && styles.chipButtonActive,
-                      ]}
-                      onPress={() => onSelectTx(ch)}>
-                      <Text
-                        style={[
-                          styles.chipButtonText,
-                          isTx && styles.chipButtonTextActive,
-                        ]}>
+                      </Chip>
+                    ) : null}
+                    {canTx ? (
+                      <Chip
+                        compact
+                        selected={isTx}
+                        onPress={() => onSelectTx(ch)}>
                         {isTx ? 'TX ✓' : 'Set TX'}
-                      </Text>
-                    </Pressable>
-                  ) : null}
-                </View>
-              </View>
+                      </Chip>
+                    ) : null}
+                  </View>
+                </Card.Content>
+              </Card>
             );
           })}
         </>
@@ -397,71 +475,24 @@ export function ScannerScreen({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  content: { padding: 16, gap: 12, paddingBottom: 36 },
-  flex1: { flex: 1 },
+  container: {flex: 1},
+  content: {padding: 12, gap: 10, paddingBottom: 32},
+  flex1: {flex: 1},
+  flexShrink: {flexShrink: 1},
   banner: {
-    backgroundColor: colors.accentSoft,
-    borderColor: colors.accent,
-    borderWidth: 1,
     borderRadius: 10,
     padding: 10,
   },
-  bannerText: { color: colors.text, fontSize: 13 },
-  actionsRow: { flexDirection: 'row', gap: 10 },
-  primaryButton: {
-    flex: 1,
-    backgroundColor: colors.accent,
-    borderRadius: 12,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
+  primaryContent: {
+    minHeight: 44,
   },
-  initButton: { marginTop: 12 },
-  buttonDisabled: { opacity: 0.45 },
-  primaryButtonText: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
-  dangerButton: {
-    backgroundColor: colors.dangerSoft,
-    borderColor: colors.danger,
-    borderWidth: 1,
-    borderRadius: 10,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-  },
-  dangerButtonText: { color: colors.danger, fontSize: 13, fontWeight: '600' },
   sectionTitle: {
-    color: colors.textMuted,
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 0.8,
+    letterSpacing: 0.6,
     textTransform: 'uppercase',
     marginTop: 4,
   },
-  emptyCard: {
-    backgroundColor: colors.surface,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 20,
-    gap: 8,
-  },
-  emptyTitle: { color: colors.text, fontSize: 16, fontWeight: '600' },
-  emptyHint: { color: colors.textMuted, fontSize: 13, lineHeight: 19 },
-  deviceCard: {
-    backgroundColor: colors.surface,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 14,
-    gap: 4,
-  },
-  deviceCardHighlight: {
-    borderColor: colors.success,
-    backgroundColor: colors.successSoft,
-  },
+  emptyCard: {gap: 6},
+  deviceCard: {gap: 4},
   deviceHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -474,96 +505,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
-  deviceName: { color: colors.text, fontSize: 16, fontWeight: '600', flexShrink: 1 },
-  deviceNameMuted: { color: colors.textMuted, fontStyle: 'italic' },
-  badge: {
-    backgroundColor: colors.success,
-    borderRadius: 6,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-  },
-  badgeText: { color: '#052E16', fontSize: 10, fontWeight: '800' },
-  rssi: { color: colors.textMuted, fontSize: 12, fontFamily: monoFont },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 14,
-    gap: 8,
-  },
-  cardTitle: { color: colors.text, fontSize: 15, fontWeight: '700' },
+  cardBody: {gap: 8},
   rowBetween: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     gap: 10,
   },
-  connectedLabel: {
-    color: colors.success,
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.8,
-  },
-  connectedName: { color: colors.text, fontSize: 18, fontWeight: '700' },
-  endpointLine: { color: colors.textMuted, fontSize: 13 },
-  monoHighlight: { color: colors.text, fontSize: 13, fontFamily: monoFont },
-  monoSmall: { color: colors.textMuted, fontSize: 11, fontFamily: monoFont },
-  hintText: { color: colors.textMuted, fontSize: 12 },
-  warningText: { color: colors.warning, fontSize: 13, lineHeight: 18 },
-  switchRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: 4,
-  },
-  switchLabel: { color: colors.text, fontSize: 14 },
-  pill: { borderRadius: 6, paddingHorizontal: 8, paddingVertical: 3 },
-  pillSuccess: { backgroundColor: colors.successSoft },
-  pillWarning: { backgroundColor: colors.warningSoft },
-  pillText: { fontSize: 11, fontWeight: '700' },
-  textSuccess: { color: colors.success },
-  textWarning: { color: colors.warning },
-  textDanger: { color: colors.danger },
-  metaText: { color: colors.text, fontSize: 13 },
-  stepsList: { marginTop: 6, gap: 4 },
-  stepRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  stepCmd: {
-    color: colors.text,
-    fontSize: 12,
-    fontFamily: monoFont,
-    width: 48,
-    fontWeight: '700',
-  },
-  stepStatus: { fontSize: 12, fontFamily: monoFont, width: 100 },
-  stepRaw: {
-    flex: 1,
-    color: colors.textMuted,
-    fontSize: 11,
-    fontFamily: monoFont,
-  },
-  gattCard: {
-    backgroundColor: colors.surface,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 12,
-    gap: 4,
-  },
-  propsText: { color: colors.accent, fontSize: 12, fontWeight: '500' },
-  gattButtons: { flexDirection: 'row', gap: 8, marginTop: 6 },
-  chipButton: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 8,
-    paddingVertical: 5,
-    paddingHorizontal: 10,
-    backgroundColor: colors.surfaceAlt,
-  },
-  chipButtonActive: {
-    borderColor: colors.success,
-    backgroundColor: colors.successSoft,
-  },
-  chipButtonText: { color: colors.textMuted, fontSize: 12, fontWeight: '600' },
-  chipButtonTextActive: { color: colors.success },
+  monoHighlight: {fontFamily: monoFont},
+  monoSmall: {fontFamily: monoFont, fontSize: 11},
+  stepsList: {marginTop: 4, gap: 4},
+  stepRow: {flexDirection: 'row', alignItems: 'center', gap: 8},
+  stepCmd: {fontFamily: monoFont, width: 48, fontWeight: '700'},
+  stepStatus: {fontFamily: monoFont, width: 100},
+  stepRaw: {flex: 1, fontFamily: monoFont, fontSize: 11},
+  gattButtons: {flexDirection: 'row', gap: 8, marginTop: 4},
 });

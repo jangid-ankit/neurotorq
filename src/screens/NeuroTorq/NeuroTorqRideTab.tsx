@@ -1,15 +1,21 @@
 import React, {useCallback} from 'react';
-import {Pressable, StyleSheet, Text, View} from 'react-native';
+import {StyleSheet, View} from 'react-native';
 import {observer} from 'mobx-react';
 import {useFocusEffect} from '@react-navigation/native';
+import {Button, Text} from 'react-native-paper';
 
+import {Surface} from '../../components/ui';
+
+import {useTheme} from '../../hooks';
 import {modelStore} from '../../store';
 import {estimateSweepHz} from '../../telemetry/tieredPoller';
 import {telemetryStore} from '../../telemetry/TelemetryStore';
 import {LiveRideValues, RideScreen} from './RideScreen';
-import {colors, monoFont} from './theme';
+import {monoFont} from './theme';
 
 export const NeuroTorqRideTab: React.FC = observer(() => {
+  const theme = useTheme();
+
   // Only push 5 Hz UI ticks while this tab is actually visible!
   useFocusEffect(
     useCallback(() => {
@@ -98,31 +104,50 @@ export const NeuroTorqRideTab: React.FC = observer(() => {
   }, []);
 
   return (
-    <View style={styles.root}>
-      <View style={styles.pillBar}>
-        <Text numberOfLines={1} style={[styles.pillText, styles.pillFlex]}>
+    <View style={[styles.root, {backgroundColor: theme.colors.background}]}>
+      <Surface
+        elevation={1}
+        style={[
+          styles.pillBar,
+          {
+            backgroundColor: theme.colors.surface,
+            borderBottomColor: theme.colors.outlineVariant,
+          },
+        ]}>
+        <Text
+          numberOfLines={1}
+          variant="bodySmall"
+          style={[
+            styles.pillText,
+            styles.pillFlex,
+            {color: theme.colors.onSurfaceVariant},
+          ]}>
           LLM:{' '}
           {modelStore.context
             ? (modelStore.activeModel?.name ?? 'loaded')
             : 'none'}
         </Text>
-        <Text style={styles.pillText}>
+        <Text
+          variant="bodySmall"
+          style={[styles.pillText, {color: theme.colors.onSurfaceVariant}]}>
           Fuel:{' '}
           {telemetryStore.fuelModelMode === 'ols'
             ? 'OLS (R²=0.84)'
             : 'Speed-Density'}
         </Text>
-        <Pressable
-          onPress={handleToggleMockRide}
-          style={[
-            styles.mockBtn,
-            telemetryStore.isMockMode && styles.mockBtnActive,
-          ]}>
-          <Text style={styles.mockBtnText}>
-            {telemetryStore.isMockMode ? 'Stop Mock' : 'Mock Ride'}
-          </Text>
-        </Pressable>
-      </View>
+        <Button
+          compact
+          mode={telemetryStore.isMockMode ? 'contained' : 'outlined'}
+          buttonColor={
+            telemetryStore.isMockMode ? theme.colors.error : undefined
+          }
+          textColor={
+            telemetryStore.isMockMode ? theme.colors.onError : undefined
+          }
+          onPress={handleToggleMockRide}>
+          {telemetryStore.isMockMode ? 'Stop Mock' : 'Mock Ride'}
+        </Button>
+      </Surface>
       <RideScreen
         bleState={telemetryStore.bleState}
         ecuConnected={Boolean(telemetryStore.connectedDeviceId)}
@@ -171,7 +196,6 @@ export const NeuroTorqRideTab: React.FC = observer(() => {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: colors.bg,
   },
   pillBar: {
     flexDirection: 'row',
@@ -179,33 +203,14 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
     paddingHorizontal: 14,
-    paddingVertical: 7,
-    backgroundColor: colors.surface,
+    paddingVertical: 6,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
   },
   pillText: {
-    color: colors.textMuted,
-    fontSize: 11,
     fontFamily: monoFont,
+    fontSize: 11,
   },
   pillFlex: {
     flexShrink: 1,
-  },
-  mockBtn: {
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 6,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.accent,
-  },
-  mockBtnActive: {
-    backgroundColor: colors.danger,
-    borderColor: colors.danger,
-  },
-  mockBtnText: {
-    color: colors.text,
-    fontSize: 11,
-    fontFamily: monoFont,
   },
 });

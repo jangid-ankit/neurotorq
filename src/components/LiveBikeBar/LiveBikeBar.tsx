@@ -1,154 +1,376 @@
-import React from 'react';
-import {Pressable, StyleSheet, Text, View} from 'react-native';
+import React, {useEffect, useState} from 'react';
+import {StyleSheet, View} from 'react-native';
 import {observer} from 'mobx-react';
 import {useNavigation} from '@react-navigation/native';
+import {Button, Chip, Text} from 'react-native-paper';
 
-import {modelStore} from '../../store';
+import {Surface} from '../ui';
+
+import {useTheme} from '../../hooks';
+import {hondaBTU, type HondaState} from '../../native/hondaBTU';
+import {modelStore, voiceModeStore} from '../../store';
 import {telemetryStore} from '../../telemetry/TelemetryStore';
 import {ROUTES} from '../../utils/navigationConstants';
-import {colors, monoFont} from '../../screens/NeuroTorq/theme';
+import {useVoiceModeControls} from '../VoiceModeView/controls';
+
+function getHondaStatusLabel(info: HondaState | undefined): {
+  label: string;
+  tone: 'default' | 'active' | 'error';
+  icon: string;
+} {
+  if (!hondaBTU.supported || !info || !info.enabled) {
+    return {label: 'BTU off', tone: 'default', icon: 'bluetooth-off'};
+  }
+  const raw = (info.state || '').toLowerCase();
+  if (raw.includes('ready')) {
+    return {label: 'BTU ready', tone: 'active', icon: 'bluetooth-connect'};
+  }
+  if (raw.includes('error') || raw.includes('fail')) {
+    return {label: 'BTU error', tone: 'error', icon: 'alert-circle-outline'};
+  }
+  if (raw.includes('connect')) {
+    return {label: 'BTU connected', tone: 'active', icon: 'bluetooth-connect'};
+  }
+  return {label: 'BTU connecting', tone: 'default', icon: 'bluetooth-transfer'};
+}
+
+function getObdStatus(): {
+  label: string;
+  tone: 'default' | 'active' | 'error';
+  icon: string;
+} {
+  if (telemetryStore.errorMessage && !telemetryStore.connectedDeviceId) {
+    return {label: 'OBD error', tone: 'error', icon: 'alert-circle-outline'};
+  }
+  if (telemetryStore.connectingDeviceId) {
+    return {label: 'OBD connecting', tone: 'default', icon: 'loading'};
+  }
+  if (!telemetryStore.connectedDeviceId) {
+    return {label: 'OBD off', tone: 'default', icon: 'engine-off-outline'};
+  }
+  const latest = telemetryStore.ringBuffer.getLatest();
+  if (latest?.rpm !== null && latest?.rpm !== undefined) {
+    return {
+      label: `${Math.round(latest.rpm)} rpm`,
+      tone: 'active',
+      icon: 'speedometer',
+    };
+  }
+  return {label: 'OBD stale', tone: 'default', icon: 'engine-outline'};
+}
+
+function getVoiceStatus(): {
+  label: string;
+  pocketSafe: string;
+  tone: 'default' | 'active' | 'error';
+  icon: string;
+} {
+  const mode = voiceModeStore.voiceAudioMode;
+  const pocketSafe =
+    mode === 'callKitHFP'
+      ? 'Pocket-safe'
+      : mode === 'directDocked'
+        ? 'Docked only'
+        : 'Auto lock-safe';
+
+  if (voiceModeStore.lastError) {
+    return {
+      label: 'Voice error',
+      pocketSafe,
+      tone: 'error',
+      icon: 'microphone-off',
+    };
+  }
+
+  const coord = voiceModeStore.coordinatorState;
+  if (coord === 'activating') {
+    return {
+      label: 'Activating',
+      pocketSafe,
+      tone: 'active',
+      icon: 'microphone-settings',
+    };
+  }
+  if (coord === 'listening') {
+    return {
+      label: 'Listening',
+      pocketSafe,
+      tone: 'active',
+      icon: 'microphone',
+    };
+  }
+  if (coord === 'thinking') {
+    return {
+      label: 'Thinking',
+      pocketSafe,
+      tone: 'active',
+      icon: 'dots-horizontal',
+    };
+  }
+  if (coord === 'speaking') {
+    return {
+      label: 'Speaking',
+      pocketSafe,
+      tone: 'active',
+      icon: 'volume-high',
+    };
+  }
+  if (voiceModeStore.ride === 'waiting') {
+    return {
+      label: 'ENT ready',
+      pocketSafe,
+      tone: 'active',
+      icon: 'lock-check-outline',
+    };
+  }
+  if (voiceModeStore.ride === 'warming') {
+    return {
+      label: 'Starting voice',
+      pocketSafe,
+      tone: 'default',
+      icon: 'microphone-outline',
+    };
+  }
+  return {
+    label: 'Voice idle',
+    pocketSafe,
+    tone: 'default',
+    icon: mode === 'directDocked' ? 'cellphone-lock' : 'shield-check-outline',
+  };
+}
 
 /**
- * Compact live telemetry & status strip rendered cleanly BELOW ChatHeader.
- * - Tap telemetry readout -> Live Ride dashboard
- * - Tap fuel/model pills -> Models tab
+ * Daily riding control bar rendered directly below ChatHeader.
+ * Uses strict MD3 React Native Paper primitives and app theme tokens.
+ * Cold-start safe: never auto-connects BLE or arms the mic on mount.
  */
 export const LiveBikeBar: React.FC = observer(() => {
+  const theme = useTheme();
   const navigation = useNavigation<any>();
-  const connected = Boolean(telemetryStore.connectedDeviceId);
-  const latest = telemetryStore.ringBuffer.getLatest();
-  const snap = telemetryStore.liveSnapshot;
+  const {end} = useVoiceModeControls();
+  const [hondaInfo, setHondaInfo] = useState<HondaState>();
+  const [hint, setHint] = useState<string | null>(null);
+  const [busyConnect, setBusyConnect] = useState(false);
+
+  useEffect(() => {
+    if (!hondaBTU.supported) {
+      return;
+    }
+    return hondaBTU.observe(setHondaInfo);
+  }, []);
+
+  const bikeName = voiceModeStore.bikeDisplayName || 'CB350RS';
+  const obdConnected = Boolean(telemetryStore.connectedDeviceId);
+  const hondaEnabled = Boolean(hondaInfo?.enabled);
+  const anyConnected = obdConnected || hondaEnabled;
+  const voiceActive = voiceModeStore.isOpen || voiceModeStore.ride !== 'off';
   const hasModel = Boolean(modelStore.context && modelStore.activeModel);
 
-  const openRide = () => {
-    navigation.navigate(ROUTES.RIDE);
+  const hondaStatus = getHondaStatusLabel(hondaInfo);
+  const obdStatus = getObdStatus();
+  const voiceStatus = getVoiceStatus();
+
+  const handleToggleConnect = async () => {
+    setHint(null);
+    setBusyConnect(true);
+    try {
+      if (anyConnected) {
+        if (hondaBTU.supported && hondaEnabled) {
+          hondaBTU.setEnabled(false);
+        }
+        if (obdConnected) {
+          await telemetryStore.disconnect();
+        }
+        return;
+      }
+
+      if (hondaBTU.supported) {
+        hondaBTU.setEnabled(true);
+      }
+      if (telemetryStore.lastAdapter) {
+        const ok = await telemetryStore.reconnectLastAdapter();
+        if (!ok) {
+          setHint('OBD2 adapter unreachable. Check ignition or Setup.');
+        }
+      } else {
+        setHint('No default OBD2 adapter saved. Configure in Setup.');
+      }
+    } finally {
+      setBusyConnect(false);
+    }
   };
-  const openModels = () => {
-    navigation.navigate(ROUTES.MODELS);
+
+  const handleToggleVoice = () => {
+    setHint(null);
+    if (voiceActive) {
+      end();
+      return;
+    }
+    if (!hasModel) {
+      setHint('Load a local model in Models before starting Ride Voice.');
+      return;
+    }
+    if (!hondaBTU.supported || !hondaBTU.rideSupported) {
+      setHint('Ride Voice requires the iOS Honda BTU build.');
+      return;
+    }
+    const ok = hondaBTU.testVoice(true);
+    if (!ok) {
+      setHint('Clear the Chat composer and ensure Honda ENT is ready.');
+    }
+  };
+
+  const chipStyle = (tone: 'default' | 'active' | 'error') => {
+    if (tone === 'active') {
+      return {
+        backgroundColor: theme.colors.primaryContainer,
+      };
+    }
+    if (tone === 'error') {
+      return {
+        backgroundColor: theme.colors.errorContainer,
+      };
+    }
+    return {
+      backgroundColor: theme.colors.surfaceVariant,
+    };
+  };
+
+  const chipTextColor = (tone: 'default' | 'active' | 'error') => {
+    if (tone === 'active') {
+      return theme.colors.onPrimaryContainer;
+    }
+    if (tone === 'error') {
+      return theme.colors.onErrorContainer;
+    }
+    return theme.colors.onSurfaceVariant;
   };
 
   return (
-    <View style={styles.bar}>
-      <Pressable
-        style={styles.left}
-        onPress={openRide}
-        accessibilityRole="button"
-        accessibilityLabel="Open Live Ride dashboard">
-        <View
-          style={[
-            styles.dot,
-            {backgroundColor: connected ? colors.success : colors.textMuted},
-          ]}
-        />
-        <Text numberOfLines={1} style={styles.metric}>
-          {connected && latest?.rpm !== null && latest?.rpm !== undefined
-            ? `${Math.round(latest.rpm)} rpm`
-            : 'BLE off'}
-        </Text>
-        <Text style={styles.sep}>·</Text>
-        <Text numberOfLines={1} style={styles.metric}>
-          {connected &&
-          latest?.speedKmh !== null &&
-          latest?.speedKmh !== undefined
-            ? `${Math.round(latest.speedKmh)} km/h`
-            : '-- km/h'}
-        </Text>
-        {latest?.oilTempC !== null && latest?.oilTempC !== undefined ? (
-          <>
-            <Text style={styles.sep}>·</Text>
-            <Text style={styles.metric}>{latest.oilTempC}°C</Text>
-          </>
-        ) : null}
-        {snap.estRangeKm !== null ? (
-          <>
-            <Text style={styles.sep}>·</Text>
-            <Text style={styles.metric}>{snap.estRangeKm}km</Text>
-          </>
-        ) : null}
-      </Pressable>
+    <Surface
+      elevation={1}
+      style={[
+        styles.surface,
+        {
+          backgroundColor: theme.colors.surface,
+          borderBottomColor: theme.colors.outlineVariant,
+        },
+      ]}>
+      <View style={styles.actionsRow}>
+        <Button
+          mode={anyConnected ? 'outlined' : 'contained'}
+          icon={anyConnected ? 'bluetooth-off' : 'motorbike'}
+          loading={busyConnect}
+          disabled={busyConnect}
+          onPress={handleToggleConnect}
+          style={styles.primaryAction}
+          contentStyle={styles.actionContent}
+          labelStyle={styles.actionLabel}
+          testID="ride-connect-button">
+          {anyConnected ? `Disconnect ${bikeName}` : `Connect ${bikeName}`}
+        </Button>
 
-      <Pressable
-        style={styles.right}
-        onPress={openModels}
-        accessibilityRole="button"
-        accessibilityLabel="Open Models screen">
-        {snap.milOn ? (
-          <View style={[styles.badge, styles.milBadge]}>
-            <Text style={styles.badgeText}>MIL</Text>
-          </View>
-        ) : null}
-        <View style={styles.badge}>
-          <Text style={styles.badgeText}>
-            {telemetryStore.fuelModelMode === 'ols' ? 'OLS' : 'SD'}
-          </Text>
-        </View>
-        <View style={[styles.badge, hasModel && styles.modelBadge]}>
-          <Text style={styles.badgeText}>{hasModel ? 'LLM' : 'NO LLM'}</Text>
-        </View>
-      </Pressable>
-    </View>
+        <Button
+          mode={voiceActive ? 'contained' : 'contained-tonal'}
+          buttonColor={voiceActive ? theme.colors.error : undefined}
+          textColor={voiceActive ? theme.colors.onError : undefined}
+          icon={voiceActive ? 'microphone-off' : 'microphone'}
+          onPress={handleToggleVoice}
+          style={styles.voiceAction}
+          contentStyle={styles.actionContent}
+          labelStyle={styles.actionLabel}
+          testID="ride-voice-button">
+          {voiceActive ? 'Stop Voice' : 'Ride Voice'}
+        </Button>
+      </View>
+
+      <View style={styles.statusRow}>
+        <Chip
+          compact
+          icon={hondaStatus.icon}
+          onPress={() => navigation.navigate(ROUTES.SETUP)}
+          style={[styles.chip, chipStyle(hondaStatus.tone)]}
+          textStyle={[
+            styles.chipText,
+            {color: chipTextColor(hondaStatus.tone)},
+          ]}>
+          {hondaStatus.label}
+        </Chip>
+
+        <Chip
+          compact
+          icon={obdStatus.icon}
+          onPress={() => navigation.navigate(ROUTES.RIDE)}
+          style={[styles.chip, chipStyle(obdStatus.tone)]}
+          textStyle={[styles.chipText, {color: chipTextColor(obdStatus.tone)}]}>
+          {obdStatus.label}
+        </Chip>
+
+        <Chip
+          compact
+          icon={voiceStatus.icon}
+          onPress={() => navigation.navigate(ROUTES.SETUP)}
+          style={[styles.chip, chipStyle(voiceStatus.tone)]}
+          textStyle={[
+            styles.chipText,
+            {color: chipTextColor(voiceStatus.tone)},
+          ]}>
+          {`${voiceStatus.label} · ${voiceStatus.pocketSafe}`}
+        </Chip>
+      </View>
+
+      {hint ? (
+        <Text
+          variant="bodySmall"
+          style={[styles.hint, {color: theme.colors.onSurfaceVariant}]}>
+          {hint}
+        </Text>
+      ) : null}
+    </Surface>
   );
 });
 
 const styles = StyleSheet.create({
-  bar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 14,
-    paddingVertical: 7,
-    backgroundColor: colors.surface,
+  surface: {
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    gap: 8,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
   },
-  left: {
+  actionsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    flexShrink: 1,
-    paddingVertical: 2,
-    paddingRight: 8,
+    gap: 8,
   },
-  right: {
+  primaryAction: {
+    flex: 1.25,
+    borderRadius: 12,
+  },
+  voiceAction: {
+    flex: 1,
+    borderRadius: 12,
+  },
+  actionContent: {
+    minHeight: 44,
+  },
+  actionLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  statusRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 5,
-    paddingVertical: 2,
+    gap: 6,
   },
-  dot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    marginRight: 6,
+  chip: {
+    borderRadius: 8,
   },
-  metric: {
-    color: colors.text,
+  chipText: {
     fontSize: 11,
-    fontFamily: monoFont,
+    marginVertical: 2,
   },
-  sep: {
-    color: colors.textMuted,
-    marginHorizontal: 4,
-    fontSize: 11,
-  },
-  badge: {
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 4,
-    backgroundColor: colors.surfaceAlt,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.border,
-  },
-  modelBadge: {
-    borderColor: colors.accent,
-  },
-  milBadge: {
-    backgroundColor: colors.dangerSoft,
-    borderColor: colors.danger,
-  },
-  badgeText: {
-    color: colors.text,
-    fontSize: 9,
-    fontWeight: '700',
-    fontFamily: monoFont,
+  hint: {
+    paddingHorizontal: 2,
   },
 });

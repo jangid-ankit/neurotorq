@@ -561,11 +561,11 @@ export const SidebarContent: React.FC<DrawerContentComponentProps> = observer(
               testID="drawer-item-ride"
             />
             <Drawer.Item
-              label="OBD2 Scanner"
-              icon="bluetooth"
-              onPress={() => navigateTo(ROUTES.SCANNER)}
+              label="Setup Configuration"
+              icon="tune"
+              onPress={() => navigateTo(ROUTES.SETUP)}
               style={styles.menuDrawerItem}
-              testID="drawer-item-scanner"
+              testID="drawer-item-setup"
             />
             <Drawer.Item
               label={l10n.components.sidebarContent.menuItems.models}

@@ -61,6 +61,8 @@ export class VoiceModeStore {
   useAutoReleaseVoice: boolean = true;
   /** Claim wired EarPods / headset play-pause button to trigger voice mode. */
   earpodsTriggerEnabled: boolean = true;
+  /** User-configurable bike display name shown on daily riding controls. */
+  bikeDisplayName: string = 'CB350RS';
   /** Audio session mode for on-demand Ride Voice (resolved once per ENT tap). */
   voiceAudioMode: VoiceAudioMode = 'automatic';
   /** Switch Direct Docked sessions to .playback for A2DP TTS output. */
@@ -84,6 +86,7 @@ export class VoiceModeStore {
             'userVoiceModeOverride',
             'useAutoReleaseVoice',
             'earpodsTriggerEnabled',
+            'bikeDisplayName',
             'voiceAudioMode',
             'useA2DPForDockedTTS',
             'unlockOverride',
@@ -92,6 +95,7 @@ export class VoiceModeStore {
             'userVoiceModeOverride',
             'useAutoReleaseVoice',
             'earpodsTriggerEnabled',
+            'bikeDisplayName',
             'voiceAudioMode',
             'useA2DPForDockedTTS',
           ],
@@ -163,6 +167,10 @@ export class VoiceModeStore {
 
   setVoiceAudioMode(mode: VoiceAudioMode): void {
     this.voiceAudioMode = mode;
+  }
+
+  setBikeDisplayName(name: string): void {
+    this.bikeDisplayName = name.trim() || 'CB350RS';
   }
 
   setUseA2DPForDockedTTS(enabled: boolean): void {
