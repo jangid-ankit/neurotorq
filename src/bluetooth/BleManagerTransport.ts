@@ -1,5 +1,5 @@
-import BleManager, { Characteristic, Peripheral } from 'react-native-ble-manager';
-import { uuidsEqual } from './gattDiscovery';
+import BleManager, {Characteristic, Peripheral} from 'react-native-ble-manager';
+import {uuidsEqual} from './gattDiscovery';
 import {
   BleAdapterState,
   BluetoothTransport,
@@ -31,10 +31,10 @@ function toDiscoveredDevice(p: Peripheral): DiscoveredDevice {
 
 export class BleManagerTransport implements BluetoothTransport {
   private started = false;
-  private activeScanSub: { remove(): void } | null = null;
-  private activeStopScanSub: { remove(): void } | null = null;
+  private activeScanSub: {remove(): void} | null = null;
+  private activeStopScanSub: {remove(): void} | null = null;
   private notifyHandlers = new Map<string, (bytes: number[]) => void>();
-  private valueUpdateSub: { remove(): void } | null = null;
+  private valueUpdateSub: {remove(): void} | null = null;
 
   async start(): Promise<void> {
     if (this.started) {
@@ -55,7 +55,7 @@ export class BleManagerTransport implements BluetoothTransport {
   }
 
   onStateChange(handler: (state: BleAdapterState) => void): () => void {
-    const sub = BleManager.onDidUpdateState(({ state }) => {
+    const sub = BleManager.onDidUpdateState(({state}) => {
       handler(state as BleAdapterState);
     });
     return () => sub.remove();
@@ -106,13 +106,13 @@ export class BleManagerTransport implements BluetoothTransport {
 
   async discoverGatt(deviceId: string): Promise<GattProfile> {
     const info = await BleManager.retrieveServices(deviceId);
-    const characteristics: CharacteristicInfo[] = (info.characteristics ?? []).map(
-      c => ({
-        serviceUUID: c.service,
-        characteristicUUID: c.characteristic,
-        properties: extractProperties(c.properties),
-      }),
-    );
+    const characteristics: CharacteristicInfo[] = (
+      info.characteristics ?? []
+    ).map(c => ({
+      serviceUUID: c.service,
+      characteristicUUID: c.characteristic,
+      properties: extractProperties(c.properties),
+    }));
     return {
       deviceId,
       characteristics,
@@ -147,7 +147,11 @@ export class BleManagerTransport implements BluetoothTransport {
   ): Promise<void> {
     const key = this.makeHandlerKey(deviceId, serviceUUID, characteristicUUID);
     this.notifyHandlers.delete(key);
-    await BleManager.stopNotification(deviceId, serviceUUID, characteristicUUID);
+    await BleManager.stopNotification(
+      deviceId,
+      serviceUUID,
+      characteristicUUID,
+    );
   }
 
   async writeBytes(
@@ -178,7 +182,7 @@ export class BleManagerTransport implements BluetoothTransport {
   }
 
   onDisconnect(handler: (deviceId: string) => void): () => void {
-    const sub = BleManager.onDisconnectPeripheral(({ peripheral }) => {
+    const sub = BleManager.onDisconnectPeripheral(({peripheral}) => {
       for (const key of this.notifyHandlers.keys()) {
         if (key.startsWith(`${peripheral}|`)) {
           this.notifyHandlers.delete(key);
@@ -193,18 +197,20 @@ export class BleManagerTransport implements BluetoothTransport {
     if (this.valueUpdateSub) {
       return;
     }
-    this.valueUpdateSub = BleManager.onDidUpdateValueForCharacteristic(event => {
-      for (const [key, handler] of this.notifyHandlers.entries()) {
-        const [devId, svc, ch] = key.split('|');
-        if (
-          devId === event.peripheral &&
-          uuidsEqual(svc, event.service) &&
-          uuidsEqual(ch, event.characteristic)
-        ) {
-          handler(event.value);
+    this.valueUpdateSub = BleManager.onDidUpdateValueForCharacteristic(
+      event => {
+        for (const [key, handler] of this.notifyHandlers.entries()) {
+          const [devId, svc, ch] = key.split('|');
+          if (
+            devId === event.peripheral &&
+            uuidsEqual(svc, event.service) &&
+            uuidsEqual(ch, event.characteristic)
+          ) {
+            handler(event.value);
+          }
         }
-      }
-    });
+      },
+    );
   }
 
   private makeHandlerKey(

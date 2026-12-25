@@ -191,14 +191,10 @@ describe('useVoiceMode on-demand VoiceSessionCoordinator path', () => {
     mockVoiceModeStore.setVoiceAudioMode('callKitHFP');
     mockVoiceModeStore.setUseA2DPForDockedTTS(false);
 
-    // 1st ENT press (single tap): starts a new conversation after double-tap window.
+    // 1st ENT press (immediate start — no deferred timer that iOS could suspend while locked).
     await act(async () => {
       onEnt?.();
     });
-    await waitFor(
-      () => expect(voiceSession.beginTurn).toHaveBeenCalledTimes(1),
-      {timeout: 2500},
-    );
 
     expect(chatSessionStore.resetActiveSession).toHaveBeenCalledTimes(1);
     expect(voiceSession.beginTurn).toHaveBeenCalledWith('callKitHFP', false);
@@ -257,40 +253,17 @@ describe('useVoiceMode on-demand VoiceSessionCoordinator path', () => {
       },
     );
 
-    // Single ENT press after closing starts a BRAND-NEW conversation WITHOUT
-    // triggering disposeChatWatch to exit Ride Voice!
+    // Single ENT press after closing immediately starts a BRAND-NEW conversation
+    // WITHOUT triggering disposeChatWatch to exit Ride Voice!
     await act(async () => {
       onEnt?.();
     });
-    await waitFor(
-      () =>
-        expect(chatSessionStore.resetActiveSession).toHaveBeenCalledTimes(2),
-      {timeout: 2500},
-    );
-    await waitFor(
-      () => expect(chatSessionStore.resetActiveSession).toHaveBeenCalledTimes(2),
-      {timeout: 2500},
-    );
 
+    expect(chatSessionStore.resetActiveSession).toHaveBeenCalledTimes(2);
     expect(mockVoiceModeStore.phase).toBe('listening');
     expect(mockVoiceModeStore.ride).toBe('command');
     expect(mockVoiceModeStore.coordinatorState).toBe('listening');
     await waitFor(() => expect(AudioRecord.start).toHaveBeenCalledTimes(3));
-
-    // Close again and double-tap ENT to RESUME the last session (no reset).
-    act(() => {
-      onEnt?.();
-    });
-    expect(mockVoiceModeStore.ride).toBe('waiting');
-    chatSessionStore.activeSessionId = 'session-2';
-    await act(async () => {
-      onEnt?.();
-      onEnt?.();
-    });
-    expect(chatSessionStore.resetActiveSession).toHaveBeenCalledTimes(2);
-    expect(chatSessionStore.activeSessionId).toBe('session-2');
-    expect(mockVoiceModeStore.ride).toBe('command');
-    await waitFor(() => expect(AudioRecord.start).toHaveBeenCalledTimes(4));
     chatSessionStore.resetActiveSession = origReset;
   });
 
@@ -316,14 +289,12 @@ describe('useVoiceMode on-demand VoiceSessionCoordinator path', () => {
     });
     expect(mockVoiceModeStore.phase).toBe('listening');
 
-    // Double-tap starts immediately without waiting for the 1200ms single-tap timer.
     act(() => {
-      onEnt?.();
       onEnt?.();
     });
     expect(mockVoiceModeStore.coordinatorState).toBe('activating');
 
-    // ENT tap while activating cancels cleanly.
+    // Second ENT tap while activating cancels cleanly.
     act(() => {
       onEnt?.();
     });
@@ -345,7 +316,6 @@ describe('useVoiceMode on-demand VoiceSessionCoordinator path', () => {
     await enterRide();
 
     await act(async () => {
-      onEnt?.();
       onEnt?.();
     });
 

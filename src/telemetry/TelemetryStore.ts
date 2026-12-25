@@ -1,12 +1,7 @@
-import {
-  makeAutoObservable,
-  runInAction,
-} from 'mobx';
+import {makeAutoObservable, runInAction} from 'mobx';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {AppState, type AppStateStatus} from 'react-native';
 
-import {modelStore} from '../store/ModelStore';
-import {voiceModeStore} from '../store/VoiceModeStore';
 import {BleManagerTransport} from '../bluetooth/BleManagerTransport';
 import {
   prefersWriteWithoutResponse,
@@ -153,6 +148,7 @@ class TelemetryStore {
 
   private initialized = false;
   private pollingLoopActive = false;
+  private pollGeneration = 0;
   private csvBuffer: RideCsvRow[] = [];
   private lastFlushMs = 0;
   private lastUiEmitMs = 0;
@@ -169,6 +165,7 @@ class TelemetryStore {
   private appState: AppStateStatus =
     (AppState.currentState as AppStateStatus) ?? 'active';
   private bleStateUnsub: (() => void) | null = null;
+  private disconnectUnsub: (() => void) | null = null;
   private appStateSub: {remove(): void} | null = null;
 
   constructor() {
@@ -178,6 +175,7 @@ class TelemetryStore {
       | 'elmClient'
       | 'ringBuffer'
       | 'pollingLoopActive'
+      | 'pollGeneration'
       | 'csvBuffer'
       | 'lastFlushMs'
       | 'lastUiEmitMs'
@@ -192,12 +190,14 @@ class TelemetryStore {
       | 'sweepTimestamps'
       | 'cmdTimestamps'
       | 'bleStateUnsub'
+      | 'disconnectUnsub'
       | 'appStateSub'
     >(this, {
       transport: false,
       elmClient: false,
       ringBuffer: false,
       pollingLoopActive: false,
+      pollGeneration: false,
       csvBuffer: false,
       lastFlushMs: false,
       lastUiEmitMs: false,
@@ -212,6 +212,7 @@ class TelemetryStore {
       sweepTimestamps: false,
       cmdTimestamps: false,
       bleStateUnsub: false,
+      disconnectUnsub: false,
       appStateSub: false,
     });
   }
@@ -276,7 +277,22 @@ class TelemetryStore {
         runInAction(() => {
           this.bleState = next;
         });
+        if (
+          !this.isMockMode &&
+          (next === 'off' ||
+            next === 'unauthorized' ||
+            next === 'unsupported') &&
+          (this.connectedDeviceId || this.pollingLoopActive || this.elmClient)
+        ) {
+          this.clearConnectionState('Bluetooth turned off').catch(() => {});
+        }
       });
+      this.disconnectUnsub =
+        this.transport.onDisconnect?.(deviceId => {
+          if (!this.isMockMode && this.connectedDeviceId === deviceId) {
+            this.clearConnectionState('Disconnected').catch(() => {});
+          }
+        }) ?? null;
     } catch (err) {
       runInAction(() => {
         this.errorMessage =
@@ -376,6 +392,12 @@ class TelemetryStore {
     device: DiscoveredDevice,
     savedEndpoints?: UartEndpoints,
   ): Promise<boolean> {
+    // Tear down any stale polling loop or half-open ELM client before reconnecting.
+    this.stopPolling();
+    if (this.elmClient) {
+      await this.elmClient.detach().catch(() => {});
+      this.elmClient = null;
+    }
     this.errorMessage = null;
     this.connectingDeviceId = device.id;
     this.statusMessage = `Connecting to ${device.name ?? device.id}...`;
@@ -434,7 +456,14 @@ class TelemetryStore {
       this.startPolling();
       return true;
     } catch (err) {
+      await this.transport.disconnect(device.id).catch(() => {});
       runInAction(() => {
+        this.connectedDeviceId = null;
+        this.connectedDeviceName = null;
+        this.gattProfile = null;
+        this.selectedEndpoints = null;
+        this.initReport = null;
+        this.elmClient = null;
         this.errorMessage =
           err instanceof Error ? err.message : 'Connection failed';
         this.statusMessage = 'Connection failed';
@@ -502,7 +531,7 @@ class TelemetryStore {
     });
   }
 
-  async disconnect(): Promise<void> {
+  private async clearConnectionState(reason: string): Promise<void> {
     this.stopPolling();
     if (this.isRecording) {
       await this.stopRideRecording();
@@ -510,9 +539,6 @@ class TelemetryStore {
     if (this.elmClient) {
       await this.elmClient.detach().catch(() => {});
       this.elmClient = null;
-    }
-    if (this.connectedDeviceId) {
-      await this.transport.disconnect(this.connectedDeviceId).catch(() => {});
     }
     runInAction(() => {
       this.connectedDeviceId = null;
@@ -522,11 +548,19 @@ class TelemetryStore {
       this.initReport = null;
       this.sweepHz = 0;
       this.cmdRateHz = 0;
-      this.statusMessage = 'Disconnected';
+      this.statusMessage = reason;
     });
     this.lastSampleAtMs = 0;
     this.lastSpeedKmh = null;
     this.lastFuelRateLh = null;
+  }
+
+  async disconnect(): Promise<void> {
+    const id = this.connectedDeviceId;
+    await this.clearConnectionState('Disconnected');
+    if (id) {
+      await this.transport.disconnect(id).catch(() => {});
+    }
     if (this.isMockMode) {
       this.restoreRealTransport();
     }
@@ -575,16 +609,18 @@ class TelemetryStore {
   }
 
   startPolling(): void {
-    if (this.pollingLoopActive || !this.connectedDeviceId) {
+    if (!this.connectedDeviceId) {
       return;
     }
+    const gen = ++this.pollGeneration;
     this.pollingLoopActive = true;
     this.isPolling = true;
     this.lastBucketMs = Date.now();
-    this.runPollLoop().catch(() => {});
+    this.runPollLoop(gen).catch(() => {});
   }
 
   stopPolling(): void {
+    this.pollGeneration++;
     this.pollingLoopActive = false;
     this.isPolling = false;
   }
@@ -653,8 +689,12 @@ class TelemetryStore {
     await shareRideCsv(summary);
   }
 
-  private async runPollLoop(): Promise<void> {
-    while (this.pollingLoopActive && this.connectedDeviceId) {
+  private async runPollLoop(gen: number): Promise<void> {
+    while (
+      this.pollingLoopActive &&
+      this.pollGeneration === gen &&
+      this.connectedDeviceId
+    ) {
       const fastPids = this.supportedPids.filter(
         p => this.pidModes[p] === 'fast',
       );
@@ -972,7 +1012,9 @@ class TelemetryStore {
       estRangeKm,
       rideDistanceKm: ride?.distanceEstKm ?? 0,
       rideFuelUsedL: ride?.estFuelUsedL ?? 0,
-      rideDurationSec: ride ? Math.max(0, (Date.now() - ride.startedAtMs) / 1000) : 0,
+      rideDurationSec: ride
+        ? Math.max(0, (Date.now() - ride.startedAtMs) / 1000)
+        : 0,
       rideAvgKmpl,
       rideAvgRpm,
       milOn: this.healthCheck.milOn,

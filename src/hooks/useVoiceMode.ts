@@ -83,9 +83,6 @@ function hasRunningEngine(now: number): boolean {
   );
 }
 
-/** Window after a waiting-state ENT tap to catch a second tap (resume last chat). */
-const ENT_DOUBLE_TAP_WINDOW_MS = 1200;
-
 function traceRoute() {
   if (__DEV__ || __E2E__) {
     NativeHardwareInfo.getAudioRoute?.()
@@ -516,19 +513,11 @@ class VoiceModeController {
         this.rideConversationActive = false;
         this.expireCommand('entClose');
       } else if (voiceModeStore.ride === 'waiting') {
-        if (this.pendingEntTimer !== null) {
-          // Double tap ENT: cancel pending fresh-chat start and resume the last session.
-          this.clearPendingEnt();
-          vtrace('ent.double', {action: 'resume'});
-          this.startRideConversation(session, false);
-        } else {
-          // Single tap ENT: wait briefly to distinguish from double tap, then start fresh.
-          this.pendingEntTimer = setTimeout(() => {
-            this.pendingEntTimer = null;
-            vtrace('ent.single', {action: 'fresh'});
-            this.startRideConversation(session, true);
-          }, ENT_DOUBLE_TAP_WINDOW_MS);
-        }
+        // Start immediately inside the BLE wakeup so iOS does not suspend
+        // a deferred JS setTimeout while the phone is locked.
+        this.clearPendingEnt();
+        vtrace('ent.start', {action: 'fresh'});
+        this.startRideConversation(session, true);
       }
     }
   }
