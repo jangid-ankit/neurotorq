@@ -210,7 +210,7 @@ export const LiveBikeBar: React.FC = observer(() => {
       <View style={styles.actionsRow}>
         <Pressable
           onPress={handleToggleConnect}
-          onLongPress={() => navigation.navigate(ROUTES.SETUP)}
+          onLongPress={() => navigation.navigate(ROUTES.BLUETOOTH_CONFIG)}
           disabled={busyConnect}
           accessibilityRole="button"
           accessibilityLabel={

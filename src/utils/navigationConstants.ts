@@ -3,7 +3,8 @@ export const ROUTES = {
   // NeuroTorq merged routes
   RIDE: 'Ride',
   SCANNER: 'OBD2 Scanner',
-  SETUP: 'Setup Configuration',
+  BLUETOOTH_CONFIG: 'Bluetooth Config',
+  AI_STACK: 'AI Stack',
 
   // Main app routes
   CHAT: 'Chat',

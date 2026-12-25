@@ -561,11 +561,18 @@ export const SidebarContent: React.FC<DrawerContentComponentProps> = observer(
               testID="drawer-item-ride"
             />
             <Drawer.Item
-              label="Setup Configuration"
-              icon="tune"
-              onPress={() => navigateTo(ROUTES.SETUP)}
+              label="Bluetooth Config"
+              icon="bluetooth"
+              onPress={() => navigateTo(ROUTES.BLUETOOTH_CONFIG)}
               style={styles.menuDrawerItem}
-              testID="drawer-item-setup"
+              testID="drawer-item-bluetooth-config"
+            />
+            <Drawer.Item
+              label="AI Stack"
+              icon="brain"
+              onPress={() => navigateTo(ROUTES.AI_STACK)}
+              style={styles.menuDrawerItem}
+              testID="drawer-item-ai-stack"
             />
             <Drawer.Item
               label={l10n.components.sidebarContent.menuItems.models}

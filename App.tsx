@@ -56,7 +56,8 @@ import {
 } from './src/screens';
 import {NeuroTorqRideTab} from './src/screens/NeuroTorq/NeuroTorqRideTab';
 import {NeuroTorqScannerTab} from './src/screens/NeuroTorq/NeuroTorqScannerTab';
-import {SetupConfigurationScreen} from './src/screens/NeuroTorq/SetupConfigurationScreen';
+import {BluetoothConfigScreen} from './src/screens/NeuroTorq/BluetoothConfigScreen';
+import {AIStackScreen} from './src/screens/NeuroTorq/AIStackScreen';
 
 // Check if app is in debug mode
 const isDebugMode = __DEV__;
@@ -161,13 +162,21 @@ const App = observer(() => {
                           }}
                         />
                         <Drawer.Screen
-                          name={ROUTES.SETUP}
+                          name={ROUTES.BLUETOOTH_CONFIG}
                           component={gestureHandlerRootHOC(
-                            SetupConfigurationScreen,
+                            BluetoothConfigScreen,
                           )}
                           options={{
                             headerStyle: styles.headerWithoutDivider,
-                            title: 'Setup Configuration',
+                            title: 'Bluetooth Config',
+                          }}
+                        />
+                        <Drawer.Screen
+                          name={ROUTES.AI_STACK}
+                          component={gestureHandlerRootHOC(AIStackScreen)}
+                          options={{
+                            headerStyle: styles.headerWithoutDivider,
+                            title: 'AI Stack',
                           }}
                         />
                         <Drawer.Screen

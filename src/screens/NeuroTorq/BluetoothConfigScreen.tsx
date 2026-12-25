@@ -1,14 +1,12 @@
 import React, {useEffect, useState} from 'react';
 import {ScrollView, StyleSheet, View} from 'react-native';
 import {observer} from 'mobx-react';
-import {useNavigation} from '@react-navigation/native';
 import {
   Button,
   Card,
   Divider,
   Icon,
   List,
-  SegmentedButtons,
   Switch,
   Text,
   TextInput,
@@ -16,27 +14,11 @@ import {
 
 import {useTheme} from '../../hooks';
 import {hondaBTU, type HondaState} from '../../native/hondaBTU';
-import {voiceSession} from '../../native/voiceSession';
-import {
-  asrStore,
-  chatSessionStore,
-  modelStore,
-  palStore,
-  ttsStore,
-  voiceModeStore,
-} from '../../store';
-import type {VoiceAudioMode} from '../../store/VoiceModeStore';
+import {voiceModeStore} from '../../store';
 import {telemetryStore} from '../../telemetry/TelemetryStore';
-import {ROUTES} from '../../utils/navigationConstants';
 import {monoFont} from './theme';
 import {RawConsoleScreen} from './RawConsoleScreen';
 import {ScannerScreen} from './ScannerScreen';
-
-const AUDIO_MODE_BUTTONS: {value: VoiceAudioMode; label: string}[] = [
-  {value: 'automatic', label: 'Auto'},
-  {value: 'callKitHFP', label: 'Pocket'},
-  {value: 'directDocked', label: 'Mounted'},
-];
 
 function shortDeviceId(deviceId: string): string {
   return deviceId.length > 16 ? `…${deviceId.slice(-8)}` : deviceId;
@@ -70,12 +52,10 @@ const SectionHeader: React.FC<{
   );
 };
 
-export const SetupConfigurationScreen: React.FC = observer(() => {
+export const BluetoothConfigScreen: React.FC = observer(() => {
   const theme = useTheme();
-  const navigation = useNavigation<any>();
   const [hondaInfo, setHondaInfo] = useState<HondaState>();
   const [bikeDraft, setBikeDraft] = useState(voiceModeStore.bikeDisplayName);
-  const [voiceHint, setVoiceHint] = useState('');
   const [scannerExpanded, setScannerExpanded] = useState(false);
   const [diagnosticsExpanded, setDiagnosticsExpanded] = useState(false);
 
@@ -85,10 +65,6 @@ export const SetupConfigurationScreen: React.FC = observer(() => {
     }
     return hondaBTU.observe(setHondaInfo);
   }, []);
-
-  const activePal = chatSessionStore.activePalId
-    ? palStore.pals.find(p => p.id === chatSessionStore.activePalId)
-    : undefined;
 
   const connectedDevice = telemetryStore.connectedDeviceId
     ? {
@@ -183,7 +159,7 @@ export const SetupConfigurationScreen: React.FC = observer(() => {
                   <Text
                     variant="bodySmall"
                     style={{color: theme.colors.onSurfaceVariant}}>
-                    After tapping Connect, route ENT to NeuroTorq automatically
+                    Route ENT to NeuroTorq after tapping Connect
                   </Text>
                 </View>
                 <Switch
@@ -283,141 +259,11 @@ export const SetupConfigurationScreen: React.FC = observer(() => {
         ) : null}
       </Card>
 
-      {/* 3. Default AI Stack */}
-      <Card mode="outlined" style={styles.card}>
-        <Card.Content style={styles.cardContent}>
-          <SectionHeader
-            icon="brain"
-            title="Default AI Stack"
-            subtitle="LLM, speech recognition, TTS & Ride Voice audio"
-          />
-
-          <List.Section style={styles.listSection}>
-            <List.Item
-              title="Default LLM"
-              description={modelStore.activeModel?.name ?? 'None loaded'}
-              style={styles.listItem}
-              left={props => (
-                <List.Icon {...props} icon="chip" style={styles.listIcon} />
-              )}
-              right={props => (
-                <List.Icon
-                  {...props}
-                  icon="chevron-right"
-                  style={styles.listChevron}
-                />
-              )}
-              onPress={() => navigation.navigate(ROUTES.MODELS)}
-            />
-            <Divider />
-            <List.Item
-              title="STT / Whisper Tier"
-              description={asrStore.selectedTier ?? 'Default'}
-              style={styles.listItem}
-              left={props => (
-                <List.Icon {...props} icon="waveform" style={styles.listIcon} />
-              )}
-              right={props => (
-                <List.Icon
-                  {...props}
-                  icon="chevron-right"
-                  style={styles.listChevron}
-                />
-              )}
-              onPress={() => navigation.navigate(ROUTES.SETTINGS)}
-            />
-            <Divider />
-            <List.Item
-              title="TTS Voice"
-              description={ttsStore.currentVoice?.name ?? 'Not selected'}
-              style={styles.listItem}
-              left={props => (
-                <List.Icon
-                  {...props}
-                  icon="volume-high"
-                  style={styles.listIcon}
-                />
-              )}
-              right={props => (
-                <List.Icon
-                  {...props}
-                  icon="chevron-right"
-                  style={styles.listChevron}
-                />
-              )}
-              onPress={() => navigation.navigate(ROUTES.SETTINGS)}
-            />
-            <Divider />
-            <List.Item
-              title="Default Assistant"
-              description={activePal?.name ?? 'Default chat'}
-              style={styles.listItem}
-              left={props => (
-                <List.Icon
-                  {...props}
-                  icon="account-voice"
-                  style={styles.listIcon}
-                />
-              )}
-              right={props => (
-                <List.Icon
-                  {...props}
-                  icon="chevron-right"
-                  style={styles.listChevron}
-                />
-              )}
-              onPress={() => navigation.navigate(ROUTES.PALS)}
-            />
-          </List.Section>
-
-          <Divider />
-
-          <View style={styles.audioModeBlock}>
-            <Text variant="labelLarge">Active Ride Audio</Text>
-            <SegmentedButtons
-              value={voiceModeStore.voiceAudioMode}
-              onValueChange={val => {
-                const mode = val as VoiceAudioMode;
-                voiceModeStore.setVoiceAudioMode(mode);
-                if (voiceSession.supported) {
-                  voiceSession.setAudioMode(mode);
-                }
-              }}
-              buttons={AUDIO_MODE_BUTTONS}
-            />
-            <Text
-              variant="bodySmall"
-              style={{color: theme.colors.onSurfaceVariant}}>
-              {voiceModeStore.voiceAudioMode === 'callKitHFP'
-                ? 'Works locked in pocket via CallKit + HFP.'
-                : voiceModeStore.voiceAudioMode === 'directDocked'
-                  ? 'Best for handlebar-mounted rides (app open).'
-                  : 'Auto switches by screen state. Pocket works locked.'}
-            </Text>
-          </View>
-
-          <View style={styles.row}>
-            <View style={styles.rowText}>
-              <Text variant="bodyLarge">A2DP TTS when docked</Text>
-              <Text
-                variant="bodySmall"
-                style={{color: theme.colors.onSurfaceVariant}}>
-                Switch direct docked replies to higher-quality playback route
-              </Text>
-            </View>
-            <Switch
-              value={voiceModeStore.useA2DPForDockedTTS}
-              onValueChange={v => voiceModeStore.setUseA2DPForDockedTTS(v)}
-            />
-          </View>
-        </Card.Content>
-      </Card>
-
-      {/* 4. Diagnostics (collapsed by default) */}
+      {/* 3. Diagnostics (collapsed by default) */}
       <Card mode="outlined" style={styles.card}>
         <List.Accordion
           title="Diagnostics"
-          description="ELM console, Honda hex packets & voice test"
+          description="Honda hex packets & ELM console"
           expanded={diagnosticsExpanded}
           onPress={() => setDiagnosticsExpanded(prev => !prev)}
           style={styles.accordion}
@@ -426,41 +272,6 @@ export const SetupConfigurationScreen: React.FC = observer(() => {
           )}>
           <Divider />
           <View style={styles.diagnosticsBody}>
-            <View style={styles.diagSection}>
-              <Text variant="titleSmall">Voice Test & Session</Text>
-              <Text
-                variant="bodySmall"
-                style={[styles.mono, {color: theme.colors.onSurfaceVariant}]}>
-                Coordinator: {voiceModeStore.coordinatorState}
-                {voiceModeStore.activeAudioPipeline
-                  ? ` · ${voiceModeStore.activeAudioPipeline}`
-                  : ''}
-              </Text>
-              <Button
-                mode="outlined"
-                icon="microphone-outline"
-                contentStyle={styles.buttonContent}
-                disabled={!hondaBTU.supported}
-                onPress={() =>
-                  setVoiceHint(
-                    hondaBTU.testVoice()
-                      ? 'Voice request sent to Chat.'
-                      : 'Chat is not listening for ENT. Load a model and clear the composer.',
-                  )
-                }>
-                Test voice
-              </Button>
-              {voiceHint ? (
-                <Text
-                  variant="bodySmall"
-                  style={{color: theme.colors.onSurfaceVariant}}>
-                  {voiceHint}
-                </Text>
-              ) : null}
-            </View>
-
-            <Divider />
-
             <View style={styles.diagSection}>
               <Text variant="titleSmall">Honda BTU Packet Trace</Text>
               <Text variant="bodySmall" style={styles.mono}>
@@ -556,25 +367,6 @@ const styles = StyleSheet.create({
   },
   buttonContent: {
     minHeight: 42,
-  },
-  listSection: {
-    marginVertical: 0,
-  },
-  listItem: {
-    paddingHorizontal: 0,
-    paddingVertical: 4,
-  },
-  listIcon: {
-    marginLeft: 0,
-    marginRight: 8,
-    alignSelf: 'center',
-  },
-  listChevron: {
-    marginRight: 0,
-    alignSelf: 'center',
-  },
-  audioModeBlock: {
-    gap: 8,
   },
   accordion: {
     paddingVertical: 6,
