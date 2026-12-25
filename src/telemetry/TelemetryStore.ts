@@ -581,16 +581,12 @@ class TelemetryStore {
     this.pollingLoopActive = true;
     this.isPolling = true;
     this.lastBucketMs = Date.now();
-    modelStore.disableAutoRelease('ble-polling');
-    voiceModeStore.disableAutoRelease('ble-polling');
     this.runPollLoop().catch(() => {});
   }
 
   stopPolling(): void {
     this.pollingLoopActive = false;
     this.isPolling = false;
-    modelStore.enableAutoRelease('ble-polling');
-    voiceModeStore.enableAutoRelease('ble-polling');
   }
 
   async startRideRecording(): Promise<void> {

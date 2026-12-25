@@ -34,8 +34,8 @@ import {ScannerScreen} from './ScannerScreen';
 
 const AUDIO_MODE_BUTTONS: {value: VoiceAudioMode; label: string}[] = [
   {value: 'automatic', label: 'Auto'},
-  {value: 'callKitHFP', label: 'CallKit'},
-  {value: 'directDocked', label: 'Docked'},
+  {value: 'callKitHFP', label: 'Pocket'},
+  {value: 'directDocked', label: 'Mounted'},
 ];
 
 function shortDeviceId(deviceId: string): string {
@@ -373,7 +373,7 @@ export const SetupConfigurationScreen: React.FC = observer(() => {
           <Divider />
 
           <View style={styles.audioModeBlock}>
-            <Text variant="labelLarge">Ride Voice Audio Mode</Text>
+            <Text variant="labelLarge">Active Ride Audio</Text>
             <SegmentedButtons
               value={voiceModeStore.voiceAudioMode}
               onValueChange={val => {
@@ -389,10 +389,10 @@ export const SetupConfigurationScreen: React.FC = observer(() => {
               variant="bodySmall"
               style={{color: theme.colors.onSurfaceVariant}}>
               {voiceModeStore.voiceAudioMode === 'callKitHFP'
-                ? 'Pocket-safe: uses CallKit + HFP even when iPhone is locked.'
+                ? 'Works locked in pocket via CallKit + HFP.'
                 : voiceModeStore.voiceAudioMode === 'directDocked'
-                  ? 'Docked only: direct audio session for handlebar-mounted rides with A2DP TTS.'
-                  : 'Automatic: uses Direct Docked when open and CallKit HFP when locked.'}
+                  ? 'Best for handlebar-mounted rides (app open).'
+                  : 'Auto switches by screen state. Pocket works locked.'}
             </Text>
           </View>
 

@@ -17,9 +17,9 @@ import {voiceModeStore, type VoiceAudioMode} from '../../store/VoiceModeStore';
 import {monoFont} from './theme';
 
 const AUDIO_MODES: {value: VoiceAudioMode; label: string}[] = [
-  {value: 'automatic', label: 'Automatic'},
-  {value: 'callKitHFP', label: 'CallKit'},
-  {value: 'directDocked', label: 'Docked'},
+  {value: 'automatic', label: 'Auto'},
+  {value: 'callKitHFP', label: 'Pocket'},
+  {value: 'directDocked', label: 'Mounted'},
 ];
 
 export const HondaPanel = observer(function HondaPanelView() {

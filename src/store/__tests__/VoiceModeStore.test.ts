@@ -140,7 +140,7 @@ describe('VoiceModeStore', () => {
     );
   });
 
-  it('persists the Settings override, voice offload, audio mode, and EarPods flags, and unlock only in E2E builds', () => {
+  it('persists the Settings override, voice offload, and audio mode flags, and unlock only in E2E builds', () => {
     (global as any).__DEV__ = true;
     (global as any).__E2E__ = false;
     const dev = new VoiceModeStore();
@@ -150,7 +150,6 @@ describe('VoiceModeStore', () => {
         properties: [
           'userVoiceModeOverride',
           'useAutoReleaseVoice',
-          'earpodsTriggerEnabled',
           'bikeDisplayName',
           'autoRequestPhoneMode',
           'voiceAudioMode',
@@ -167,7 +166,6 @@ describe('VoiceModeStore', () => {
         properties: [
           'userVoiceModeOverride',
           'useAutoReleaseVoice',
-          'earpodsTriggerEnabled',
           'bikeDisplayName',
           'autoRequestPhoneMode',
           'voiceAudioMode',

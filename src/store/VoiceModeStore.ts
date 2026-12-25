@@ -59,8 +59,6 @@ export class VoiceModeStore {
   userVoiceModeOverride: boolean | null = null;
   /** Offload Whisper (ASR) and TTS engines on background/lock (default on). */
   useAutoReleaseVoice: boolean = true;
-  /** Claim wired EarPods / headset play-pause button to trigger voice mode. */
-  earpodsTriggerEnabled: boolean = true;
   /** User-configurable bike display name shown on daily riding controls. */
   bikeDisplayName: string = 'CB350RS';
   /** Automatically request Honda Phone mode once after tapping Connect. */
@@ -87,7 +85,6 @@ export class VoiceModeStore {
         ? [
             'userVoiceModeOverride',
             'useAutoReleaseVoice',
-            'earpodsTriggerEnabled',
             'bikeDisplayName',
             'autoRequestPhoneMode',
             'voiceAudioMode',
@@ -97,7 +94,6 @@ export class VoiceModeStore {
         : [
             'userVoiceModeOverride',
             'useAutoReleaseVoice',
-            'earpodsTriggerEnabled',
             'bikeDisplayName',
             'autoRequestPhoneMode',
             'voiceAudioMode',
@@ -163,10 +159,6 @@ export class VoiceModeStore {
 
   updateUseAutoReleaseVoice(useAutoReleaseVoice: boolean): void {
     this.useAutoReleaseVoice = useAutoReleaseVoice;
-  }
-
-  updateEarpodsTriggerEnabled(enabled: boolean): void {
-    this.earpodsTriggerEnabled = enabled;
   }
 
   setVoiceAudioMode(mode: VoiceAudioMode): void {

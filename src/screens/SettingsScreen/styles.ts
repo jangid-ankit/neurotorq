@@ -23,6 +23,13 @@ export const createStyles = (theme: Theme) =>
     settingItemContainer: {
       marginVertical: 16,
     },
+    rideAudioContainer: {
+      marginVertical: 8,
+      gap: 10,
+    },
+    rideAudioHeader: {
+      gap: 2,
+    },
     switchContainer: {
       flexDirection: 'row',
       justifyContent: 'space-between',

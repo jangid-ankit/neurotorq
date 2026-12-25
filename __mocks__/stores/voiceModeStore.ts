@@ -32,7 +32,6 @@ class MockVoiceModeStore {
   unlockOverride: boolean | null = null;
   userVoiceModeOverride: boolean | null = null;
   useAutoReleaseVoice: boolean = true;
-  earpodsTriggerEnabled: boolean = true;
   bikeDisplayName: string = 'CB350RS';
   autoRequestPhoneMode: boolean = false;
   voiceAudioMode: 'callKitHFP' | 'directDocked' | 'automatic' = 'automatic';
@@ -54,7 +53,6 @@ class MockVoiceModeStore {
   setUnlockOverride: jest.Mock;
   setUserVoiceModeOverride: jest.Mock;
   updateUseAutoReleaseVoice: jest.Mock;
-  updateEarpodsTriggerEnabled: jest.Mock;
   setBikeDisplayName: jest.Mock;
   setAutoRequestPhoneMode: jest.Mock;
   setVoiceAudioMode: jest.Mock;
@@ -73,7 +71,6 @@ class MockVoiceModeStore {
       setUnlockOverride: false,
       setUserVoiceModeOverride: false,
       updateUseAutoReleaseVoice: false,
-      updateEarpodsTriggerEnabled: false,
       setVoiceAudioMode: false,
       setUseA2DPForDockedTTS: false,
       setCoordinatorState: false,
@@ -88,11 +85,6 @@ class MockVoiceModeStore {
     this.updateUseAutoReleaseVoice = jest.fn((enabled: boolean) => {
       runInAction(() => {
         this.useAutoReleaseVoice = enabled;
-      });
-    });
-    this.updateEarpodsTriggerEnabled = jest.fn((enabled: boolean) => {
-      runInAction(() => {
-        this.earpodsTriggerEnabled = enabled;
       });
     });
     this.setVoiceAudioMode = jest.fn(
@@ -205,7 +197,6 @@ class MockVoiceModeStore {
       this.unlockOverride = null;
       this.userVoiceModeOverride = null;
       this.useAutoReleaseVoice = true;
-      this.earpodsTriggerEnabled = true;
       this.voiceAudioMode = 'automatic';
       this.useA2DPForDockedTTS = true;
       this.coordinatorState = 'idle';

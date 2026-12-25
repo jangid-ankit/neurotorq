@@ -1033,36 +1033,20 @@ export const SettingsScreen: React.FC = observer(() => {
                 </View>
                 <Divider />
 
-                {/* EarPods center button trigger (iOS) */}
+                {/* Active Ride Audio settings (iOS) */}
                 {Platform.OS === 'ios' && (
                   <>
-                    <View style={styles.switchContainer}>
-                      <View style={styles.textContainer}>
+                    <View style={styles.rideAudioContainer}>
+                      <View style={styles.rideAudioHeader}>
                         <Text variant="titleMedium" style={styles.textLabel}>
-                          {l10n.settings.earpodsTrigger}
+                          {l10n.settings.voiceAudioMode}
                         </Text>
                         <Text
                           variant="labelSmall"
                           style={styles.textDescription}>
-                          {l10n.settings.earpodsTriggerDescription}
+                          {l10n.settings.voiceAudioModeDescription}
                         </Text>
                       </View>
-                      <Switch
-                        testID="earpods-trigger-switch"
-                        value={voiceModeStore.earpodsTriggerEnabled}
-                        onValueChange={value =>
-                          voiceModeStore.updateEarpodsTriggerEnabled(value)
-                        }
-                      />
-                    </View>
-                    <Divider />
-                    <View style={styles.settingItemContainer}>
-                      <Text variant="titleMedium" style={styles.textLabel}>
-                        {l10n.settings.voiceAudioMode}
-                      </Text>
-                      <Text variant="labelSmall" style={styles.textDescription}>
-                        {l10n.settings.voiceAudioModeDescription}
-                      </Text>
                       <SegmentedButtons
                         value={voiceModeStore.voiceAudioMode}
                         onValueChange={value =>
