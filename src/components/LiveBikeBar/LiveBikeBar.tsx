@@ -1,11 +1,10 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {AppState, StyleSheet, View} from 'react-native';
+import {AppState, Pressable, StyleSheet, View} from 'react-native';
 import {observer} from 'mobx-react';
 import {useNavigation} from '@react-navigation/native';
-import {Button, Chip, Text} from 'react-native-paper';
+import {ActivityIndicator, Button, Chip, Icon, Text} from 'react-native-paper';
 
 import {Surface} from '../ui';
-
 import {useTheme} from '../../hooks';
 import {hondaBTU, type HondaState} from '../../native/hondaBTU';
 import {modelStore, voiceModeStore} from '../../store';
@@ -13,135 +12,43 @@ import {telemetryStore} from '../../telemetry/TelemetryStore';
 import {ROUTES} from '../../utils/navigationConstants';
 import {useVoiceModeControls} from '../VoiceModeView/controls';
 
-function getHondaStatusLabel(info: HondaState | undefined): {
-  label: string;
-  tone: 'default' | 'active' | 'error';
-  icon: string;
-} {
+type LinkTone = 'off' | 'pending' | 'ready' | 'error';
+
+function getHondaTone(info: HondaState | undefined): LinkTone {
   if (!hondaBTU.supported || !info || !info.enabled) {
-    return {label: 'BTU off', tone: 'default', icon: 'bluetooth-off'};
+    return 'off';
   }
   const raw = (info.state || '').toLowerCase();
   if (raw.includes('ready')) {
-    return {label: 'BTU ready', tone: 'active', icon: 'bluetooth-connect'};
+    return 'ready';
   }
   if (raw.includes('error') || raw.includes('fail')) {
-    return {label: 'BTU error', tone: 'error', icon: 'alert-circle-outline'};
+    return 'error';
   }
-  if (raw.includes('connect')) {
-    return {label: 'BTU connected', tone: 'active', icon: 'bluetooth-connect'};
-  }
-  return {label: 'BTU connecting', tone: 'default', icon: 'bluetooth-transfer'};
+  return 'pending';
 }
 
-function getObdStatus(): {
-  label: string;
-  tone: 'default' | 'active' | 'error';
-  icon: string;
-} {
+function getObdTone(): LinkTone {
   if (telemetryStore.errorMessage && !telemetryStore.connectedDeviceId) {
-    return {label: 'OBD error', tone: 'error', icon: 'alert-circle-outline'};
+    return 'error';
   }
   if (telemetryStore.connectingDeviceId) {
-    return {label: 'OBD connecting', tone: 'default', icon: 'loading'};
+    return 'pending';
   }
   if (!telemetryStore.connectedDeviceId) {
-    return {label: 'OBD off', tone: 'default', icon: 'engine-off-outline'};
+    return 'off';
   }
   const latest = telemetryStore.ringBuffer.getLatest();
   if (latest?.rpm !== null && latest?.rpm !== undefined) {
-    return {
-      label: `${Math.round(latest.rpm)} rpm`,
-      tone: 'active',
-      icon: 'speedometer',
-    };
+    return 'ready';
   }
-  return {label: 'OBD stale', tone: 'default', icon: 'engine-outline'};
-}
-
-function getVoiceStatus(): {
-  label: string;
-  pocketSafe: string;
-  tone: 'default' | 'active' | 'error';
-  icon: string;
-} {
-  const mode = voiceModeStore.voiceAudioMode;
-  const pocketSafe =
-    mode === 'callKitHFP'
-      ? 'Pocket-safe'
-      : mode === 'directDocked'
-        ? 'Docked only'
-        : 'Auto lock-safe';
-
-  if (voiceModeStore.lastError) {
-    return {
-      label: 'Voice error',
-      pocketSafe,
-      tone: 'error',
-      icon: 'microphone-off',
-    };
-  }
-
-  const coord = voiceModeStore.coordinatorState;
-  if (coord === 'activating') {
-    return {
-      label: 'Activating',
-      pocketSafe,
-      tone: 'active',
-      icon: 'microphone-settings',
-    };
-  }
-  if (coord === 'listening') {
-    return {
-      label: 'Listening',
-      pocketSafe,
-      tone: 'active',
-      icon: 'microphone',
-    };
-  }
-  if (coord === 'thinking') {
-    return {
-      label: 'Thinking',
-      pocketSafe,
-      tone: 'active',
-      icon: 'dots-horizontal',
-    };
-  }
-  if (coord === 'speaking') {
-    return {
-      label: 'Speaking',
-      pocketSafe,
-      tone: 'active',
-      icon: 'volume-high',
-    };
-  }
-  if (voiceModeStore.ride === 'waiting') {
-    return {
-      label: 'ENT ready',
-      pocketSafe,
-      tone: 'active',
-      icon: 'lock-check-outline',
-    };
-  }
-  if (voiceModeStore.ride === 'warming') {
-    return {
-      label: 'Starting voice',
-      pocketSafe,
-      tone: 'default',
-      icon: 'microphone-outline',
-    };
-  }
-  return {
-    label: 'Voice idle',
-    pocketSafe,
-    tone: 'default',
-    icon: mode === 'directDocked' ? 'cellphone-lock' : 'shield-check-outline',
-  };
+  return 'pending';
 }
 
 /**
- * Daily riding control bar rendered directly below ChatHeader.
- * Uses strict MD3 React Native Paper primitives and app theme tokens.
+ * Consolidated daily riding bar rendered directly below ChatHeader:
+ * - Left pill: <bikeDisplayName> + embedded BT & OBD2 icon/dot capsule
+ * - Right pill: Ride Voice / Stop Voice button
  * Cold-start safe: never auto-connects BLE or arms the mic on mount.
  */
 export const LiveBikeBar: React.FC = observer(() => {
@@ -178,9 +85,44 @@ export const LiveBikeBar: React.FC = observer(() => {
   const voiceActive = voiceModeStore.isOpen || voiceModeStore.ride !== 'off';
   const hasModel = Boolean(modelStore.context && modelStore.activeModel);
 
-  const hondaStatus = getHondaStatusLabel(hondaInfo);
-  const obdStatus = getObdStatus();
-  const voiceStatus = getVoiceStatus();
+  const btTone = getHondaTone(hondaInfo);
+  const obdTone = getObdTone();
+  const bothReady = btTone === 'ready' && obdTone === 'ready';
+
+  const isDark = theme.dark;
+  const readyColor = isDark ? '#34D399' : '#10B981';
+  const pendingColor = isDark ? '#FBBF24' : '#F59E0B';
+  const errorColor = theme.colors.error;
+  const offColor = isDark
+    ? 'rgba(255, 255, 255, 0.38)'
+    : 'rgba(255, 255, 255, 0.45)';
+
+  const toneColor = (tone: LinkTone) => {
+    switch (tone) {
+      case 'ready':
+        return readyColor;
+      case 'pending':
+        return pendingColor;
+      case 'error':
+        return errorColor;
+      default:
+        return offColor;
+    }
+  };
+
+  const pillBg = isDark ? '#1E2124' : '#1F2124';
+  const pillText = '#FFFFFF';
+  const capsuleBg = isDark ? 'rgba(0, 0, 0, 0.38)' : 'rgba(255, 255, 255, 0.1)';
+  const capsuleDivider = isDark
+    ? 'rgba(255, 255, 255, 0.16)'
+    : 'rgba(255, 255, 255, 0.22)';
+  const pillBorder = bothReady
+    ? isDark
+      ? 'rgba(52, 211, 153, 0.65)'
+      : 'rgba(16, 185, 129, 0.8)'
+    : isDark
+      ? 'rgba(255, 255, 255, 0.12)'
+      : 'transparent';
 
   const handleToggleConnect = async () => {
     setHint(null);
@@ -234,35 +176,9 @@ export const LiveBikeBar: React.FC = observer(() => {
     }
   };
 
-  const chipStyle = (tone: 'default' | 'active' | 'error') => {
-    if (tone === 'active') {
-      return {
-        backgroundColor: theme.colors.primaryContainer,
-      };
-    }
-    if (tone === 'error') {
-      return {
-        backgroundColor: theme.colors.errorContainer,
-      };
-    }
-    return {
-      backgroundColor: theme.colors.surfaceVariant,
-    };
-  };
-
-  const chipTextColor = (tone: 'default' | 'active' | 'error') => {
-    if (tone === 'active') {
-      return theme.colors.onPrimaryContainer;
-    }
-    if (tone === 'error') {
-      return theme.colors.onErrorContainer;
-    }
-    return theme.colors.onSurfaceVariant;
-  };
-
   return (
     <Surface
-      elevation={1}
+      elevation={0}
       style={[
         styles.surface,
         {
@@ -271,95 +187,126 @@ export const LiveBikeBar: React.FC = observer(() => {
         },
       ]}>
       <View style={styles.actionsRow}>
-        <Button
-          mode={anyConnected ? 'outlined' : 'contained'}
-          icon={anyConnected ? 'bluetooth-off' : 'motorbike'}
-          loading={busyConnect}
-          disabled={busyConnect}
+        <Pressable
           onPress={handleToggleConnect}
-          style={styles.primaryAction}
-          contentStyle={styles.actionContent}
-          labelStyle={styles.actionLabel}
-          testID="ride-connect-button">
-          {anyConnected ? `Disconnect ${bikeName}` : `Connect ${bikeName}`}
-        </Button>
+          onLongPress={() => navigation.navigate(ROUTES.SETUP)}
+          disabled={busyConnect}
+          accessibilityRole="button"
+          accessibilityLabel={
+            anyConnected ? `Disconnect ${bikeName}` : `Connect ${bikeName}`
+          }
+          testID="ride-connect-button"
+          style={({pressed}) => [
+            styles.bikePill,
+            {
+              backgroundColor: pillBg,
+              borderColor: pillBorder,
+              opacity: pressed || busyConnect ? 0.85 : 1,
+            },
+          ]}>
+          <Text
+            numberOfLines={1}
+            variant="labelLarge"
+            style={[styles.bikeName, {color: pillText}]}>
+            {bikeName}
+          </Text>
+
+          <View style={[styles.statusCapsule, {backgroundColor: capsuleBg}]}>
+            {busyConnect ? (
+              <ActivityIndicator size={12} color={pillText} />
+            ) : (
+              <>
+                <View style={styles.indicatorPair}>
+                  <Icon
+                    source={btTone === 'off' ? 'bluetooth-off' : 'bluetooth'}
+                    size={15}
+                    color={toneColor(btTone)}
+                  />
+                  <View
+                    style={[
+                      styles.statusDot,
+                      {backgroundColor: toneColor(btTone)},
+                    ]}
+                  />
+                </View>
+
+                <View
+                  style={[
+                    styles.capsuleDivider,
+                    {backgroundColor: capsuleDivider},
+                  ]}
+                />
+
+                <View style={styles.indicatorPair}>
+                  <Icon
+                    source={
+                      obdTone === 'off'
+                        ? 'engine-off-outline'
+                        : 'engine-outline'
+                    }
+                    size={15}
+                    color={toneColor(obdTone)}
+                  />
+                  <View
+                    style={[
+                      styles.statusDot,
+                      {backgroundColor: toneColor(obdTone)},
+                    ]}
+                  />
+                </View>
+              </>
+            )}
+          </View>
+        </Pressable>
 
         <Button
           mode={voiceActive ? 'contained' : 'contained-tonal'}
-          buttonColor={voiceActive ? theme.colors.error : undefined}
-          textColor={voiceActive ? theme.colors.onError : undefined}
+          buttonColor={
+            voiceActive ? theme.colors.error : theme.colors.surfaceVariant
+          }
+          textColor={
+            voiceActive ? theme.colors.onError : theme.colors.onSurface
+          }
           icon={voiceActive ? 'microphone-off' : 'microphone'}
           onPress={handleToggleVoice}
-          style={styles.voiceAction}
-          contentStyle={styles.actionContent}
-          labelStyle={styles.actionLabel}
+          style={styles.voicePill}
+          contentStyle={styles.voiceContent}
+          labelStyle={styles.voiceLabel}
           testID="ride-voice-button">
           {voiceActive ? 'Stop Voice' : 'Ride Voice'}
         </Button>
       </View>
 
-      <View style={styles.statusRow}>
-        <Chip
-          compact
-          icon={hondaStatus.icon}
-          onPress={() => navigation.navigate(ROUTES.SETUP)}
-          style={[styles.chip, chipStyle(hondaStatus.tone)]}
-          textStyle={[
-            styles.chipText,
-            {color: chipTextColor(hondaStatus.tone)},
-          ]}>
-          {hondaStatus.label}
-        </Chip>
-
-        {hondaInfo?.canRequestMode ? (
-          <Chip
-            compact
-            icon="phone-bluetooth"
-            onPress={() => {
-              setHint(null);
-              hondaBTU.requestPhoneMode();
-            }}
-            style={[
-              styles.chip,
-              {backgroundColor: theme.colors.tertiaryContainer},
-            ]}
-            textStyle={[
-              styles.chipText,
-              {color: theme.colors.onTertiaryContainer},
-            ]}
-            testID="ride-phone-mode-chip">
-            Phone mode
-          </Chip>
-        ) : null}
-
-        <Chip
-          compact
-          icon={obdStatus.icon}
-          onPress={() => navigation.navigate(ROUTES.RIDE)}
-          style={[styles.chip, chipStyle(obdStatus.tone)]}
-          textStyle={[styles.chipText, {color: chipTextColor(obdStatus.tone)}]}>
-          {obdStatus.label}
-        </Chip>
-
-        <Chip
-          compact
-          icon={voiceStatus.icon}
-          onPress={() => navigation.navigate(ROUTES.SETUP)}
-          style={[styles.chip, chipStyle(voiceStatus.tone)]}
-          textStyle={[
-            styles.chipText,
-            {color: chipTextColor(voiceStatus.tone)},
-          ]}>
-          {`${voiceStatus.label} · ${voiceStatus.pocketSafe}`}
-        </Chip>
-      </View>
-
-      {hint ? (
-        <Text
-          variant="bodySmall"
-          style={[styles.hint, {color: theme.colors.onSurfaceVariant}]}>
-          {hint}
-        </Text>
+      {hondaInfo?.canRequestMode || hint ? (
+        <View style={styles.extraRow}>
+          {hondaInfo?.canRequestMode ? (
+            <Chip
+              compact
+              icon="phone-bluetooth"
+              onPress={() => {
+                setHint(null);
+                hondaBTU.requestPhoneMode();
+              }}
+              style={[
+                styles.phoneModeChip,
+                {backgroundColor: theme.colors.tertiaryContainer},
+              ]}
+              textStyle={[
+                styles.phoneModeText,
+                {color: theme.colors.onTertiaryContainer},
+              ]}
+              testID="ride-phone-mode-chip">
+              Phone mode
+            </Chip>
+          ) : null}
+          {hint ? (
+            <Text
+              variant="bodySmall"
+              style={[styles.hint, {color: theme.colors.onSurfaceVariant}]}>
+              {hint}
+            </Text>
+          ) : null}
+        </View>
       ) : null}
     </Surface>
   );
@@ -368,8 +315,8 @@ export const LiveBikeBar: React.FC = observer(() => {
 const styles = StyleSheet.create({
   surface: {
     paddingHorizontal: 16,
-    paddingVertical: 12,
-    gap: 10,
+    paddingVertical: 10,
+    gap: 8,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   actionsRow: {
@@ -377,35 +324,70 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
-  primaryAction: {
-    flex: 1.15,
-    borderRadius: 12,
-  },
-  voiceAction: {
-    flex: 1,
-    borderRadius: 12,
-  },
-  actionContent: {
-    minHeight: 42,
-  },
-  actionLabel: {
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  statusRow: {
+  bikePill: {
+    flex: 1.3,
+    minHeight: 46,
+    borderRadius: 16,
+    borderWidth: 1.25,
+    paddingLeft: 14,
+    paddingRight: 8,
     flexDirection: 'row',
-    flexWrap: 'wrap',
     alignItems: 'center',
+    justifyContent: 'space-between',
     gap: 8,
   },
-  chip: {
+  bikeName: {
+    fontSize: 15,
+    fontWeight: '700',
+    flexShrink: 1,
+  },
+  statusCapsule: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    borderRadius: 10,
+  },
+  indicatorPair: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  statusDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+  },
+  capsuleDivider: {
+    width: 1,
+    height: 14,
+  },
+  voicePill: {
+    flex: 1,
+    borderRadius: 16,
+  },
+  voiceContent: {
+    minHeight: 46,
+  },
+  voiceLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  extraRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  phoneModeChip: {
     borderRadius: 8,
   },
-  chipText: {
+  phoneModeText: {
     fontSize: 11,
     marginVertical: 2,
   },
   hint: {
-    paddingHorizontal: 2,
+    flex: 1,
   },
 });
