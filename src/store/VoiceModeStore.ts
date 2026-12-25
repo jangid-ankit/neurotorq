@@ -21,6 +21,24 @@ export type VoiceError = 'transcribe_failed' | 'reply_failed' | 'speech_failed';
 export type VoicePresentation = 'full' | 'bar';
 
 /**
+ * Explicit audio session pipeline selection for on-demand Ride Voice.
+ * - `callKitHFP`: Always use CallKit + HFP (works locked in pocket or unlocked).
+ * - `directDocked`: Always use Direct AVAudioSession (foreground/mounted; A2DP TTS).
+ * - `automatic`: Resolve at ENT tap time (active → directDocked, else callKitHFP).
+ */
+export type VoiceAudioMode = 'callKitHFP' | 'directDocked' | 'automatic';
+
+export type ResolvedAudioPipeline = 'callKitHFP' | 'directDocked';
+
+export type VoiceCoordinatorState =
+  | 'idle'
+  | 'activating'
+  | 'listening'
+  | 'thinking'
+  | 'speaking'
+  | 'ending';
+
+/**
  * State of the hands-free voice session in chat. `phase`, `micMuted` and
  * `lastError` are written only by `useVoiceMode`; the view and the bar
  * write `presentation`.
@@ -43,6 +61,14 @@ export class VoiceModeStore {
   useAutoReleaseVoice: boolean = true;
   /** Claim wired EarPods / headset play-pause button to trigger voice mode. */
   earpodsTriggerEnabled: boolean = true;
+  /** Audio session mode for on-demand Ride Voice (resolved once per ENT tap). */
+  voiceAudioMode: VoiceAudioMode = 'automatic';
+  /** Switch Direct Docked sessions to .playback for A2DP TTS output. */
+  useA2DPForDockedTTS: boolean = true;
+  /** Live coordinator state reported by the native session layer. */
+  coordinatorState: VoiceCoordinatorState = 'idle';
+  /** Pipeline locked for the currently active turn (never changes mid-turn). */
+  activeAudioPipeline: ResolvedAudioPipeline | null = null;
   private autoReleaseDisabledReasons = new Set<string>();
 
   constructor() {
@@ -58,12 +84,16 @@ export class VoiceModeStore {
             'userVoiceModeOverride',
             'useAutoReleaseVoice',
             'earpodsTriggerEnabled',
+            'voiceAudioMode',
+            'useA2DPForDockedTTS',
             'unlockOverride',
           ]
         : [
             'userVoiceModeOverride',
             'useAutoReleaseVoice',
             'earpodsTriggerEnabled',
+            'voiceAudioMode',
+            'useA2DPForDockedTTS',
           ],
       storage: AsyncStorage,
     });
@@ -129,6 +159,22 @@ export class VoiceModeStore {
 
   updateEarpodsTriggerEnabled(enabled: boolean): void {
     this.earpodsTriggerEnabled = enabled;
+  }
+
+  setVoiceAudioMode(mode: VoiceAudioMode): void {
+    this.voiceAudioMode = mode;
+  }
+
+  setUseA2DPForDockedTTS(enabled: boolean): void {
+    this.useA2DPForDockedTTS = enabled;
+  }
+
+  setCoordinatorState(
+    state: VoiceCoordinatorState,
+    pipeline: ResolvedAudioPipeline | null = this.activeAudioPipeline,
+  ): void {
+    this.coordinatorState = state;
+    this.activeAudioPipeline = state === 'idle' ? null : pipeline;
   }
 
   disableAutoRelease(reason: string): void {

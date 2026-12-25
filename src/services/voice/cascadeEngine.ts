@@ -131,6 +131,16 @@ export class CascadeVoiceEngine implements VoiceEngine {
         return 'empty';
       }
       on.transcribed(text);
+      if (on.beforeSpeak) {
+        try {
+          await on.beforeSpeak();
+        } catch (err) {
+          console.warn('[voiceMode] beforeSpeak failed:', err);
+        }
+        if (aborted) {
+          return 'interrupted';
+        }
+      }
       const stopWatching = when(
         () => {
           const startedId = ttsStore.voiceSpeechStarted;

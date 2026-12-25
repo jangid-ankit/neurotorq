@@ -23,6 +23,8 @@ export interface VoiceTurnPort {
 
 export interface VoiceTurnEvents {
   transcribed(text: string): void;
+  /** Optional async hook run after ASR completes and before sending/TTS starts. */
+  beforeSpeak?(): Promise<void>;
   speechStarted(): void;
 }
 

@@ -1,10 +1,19 @@
 import React, {useEffect, useState} from 'react';
 import {Button, ScrollView, StyleSheet, Switch, Text, View} from 'react-native';
+import {observer} from 'mobx-react';
 
 import {hondaBTU, type HondaState} from '../../native/hondaBTU';
+import {voiceSession} from '../../native/voiceSession';
+import {voiceModeStore, type VoiceAudioMode} from '../../store/VoiceModeStore';
 import {colors, monoFont} from './theme';
 
-export function HondaPanel() {
+const AUDIO_MODES: {value: VoiceAudioMode; label: string}[] = [
+  {value: 'automatic', label: 'Automatic'},
+  {value: 'callKitHFP', label: 'CallKit'},
+  {value: 'directDocked', label: 'Docked'},
+];
+
+export const HondaPanel = observer(function HondaPanelView() {
   const [info, setInfo] = useState<HondaState>();
   const [voiceHint, setVoiceHint] = useState('');
   useEffect(() => hondaBTU.observe(setInfo), []);
@@ -70,10 +79,37 @@ export function HondaPanel() {
         }
       />
       <Text style={styles.hint}>
-        Ride voice keeps the microphone on in the background. Audio is discarded
-        until you tap ENT for one question. Wait for “ENT ready” before going
-        Home. Close voice mode to stop. Uses CPU and more battery.
+        {voiceSession.supported
+          ? 'On-demand Ride Voice keeps the microphone off while waiting. A short ENT tap activates the selected audio pipeline for one turn and releases it afterward.'
+          : 'Ride voice keeps the microphone on in the background. Audio is discarded until you tap ENT for one question. Wait for “ENT ready” before going Home. Close voice mode to stop. Uses CPU and more battery.'}
       </Text>
+      {voiceSession.supported && (
+        <View style={styles.modeGroup}>
+          <Text style={styles.label}>Audio mode</Text>
+          <View style={styles.modeRow}>
+            {AUDIO_MODES.map(option => {
+              const selected = voiceModeStore.voiceAudioMode === option.value;
+              return (
+                <Button
+                  key={option.value}
+                  title={selected ? `• ${option.label}` : option.label}
+                  color={selected ? colors.accent : colors.textMuted}
+                  onPress={() => {
+                    voiceModeStore.setVoiceAudioMode(option.value);
+                    voiceSession.setAudioMode(option.value);
+                  }}
+                />
+              );
+            })}
+          </View>
+          <Text style={styles.value}>
+            Session {voiceModeStore.coordinatorState}
+            {voiceModeStore.activeAudioPipeline
+              ? ` · ${voiceModeStore.activeAudioPipeline}`
+              : ''}
+          </Text>
+        </View>
+      )}
       <Button
         title="Start ride voice"
         disabled={!info.allowTap || info.state !== 'Ready'}
@@ -99,11 +135,17 @@ export function HondaPanel() {
       </Text>
     </ScrollView>
   );
-}
+});
 
 const styles = StyleSheet.create({
   panel: {padding: 20, gap: 18},
   row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  modeGroup: {gap: 8},
+  modeRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',

@@ -1056,6 +1056,60 @@ export const SettingsScreen: React.FC = observer(() => {
                       />
                     </View>
                     <Divider />
+                    <View style={styles.settingItemContainer}>
+                      <Text variant="titleMedium" style={styles.textLabel}>
+                        {l10n.settings.voiceAudioMode}
+                      </Text>
+                      <Text variant="labelSmall" style={styles.textDescription}>
+                        {l10n.settings.voiceAudioModeDescription}
+                      </Text>
+                      <SegmentedButtons
+                        value={voiceModeStore.voiceAudioMode}
+                        onValueChange={value =>
+                          voiceModeStore.setVoiceAudioMode(
+                            value as
+                              | 'automatic'
+                              | 'callKitHFP'
+                              | 'directDocked',
+                          )
+                        }
+                        buttons={[
+                          {
+                            value: 'automatic',
+                            label: l10n.settings.voiceAudioModeAutomatic,
+                          },
+                          {
+                            value: 'callKitHFP',
+                            label: l10n.settings.voiceAudioModeCallKit,
+                          },
+                          {
+                            value: 'directDocked',
+                            label: l10n.settings.voiceAudioModeDirect,
+                          },
+                        ]}
+                      />
+                    </View>
+                    <Divider />
+                    <View style={styles.switchContainer}>
+                      <View style={styles.textContainer}>
+                        <Text variant="titleMedium" style={styles.textLabel}>
+                          {l10n.settings.useA2DPForDockedTTS}
+                        </Text>
+                        <Text
+                          variant="labelSmall"
+                          style={styles.textDescription}>
+                          {l10n.settings.useA2DPForDockedTTSDescription}
+                        </Text>
+                      </View>
+                      <Switch
+                        testID="a2dp-docked-tts-switch"
+                        value={voiceModeStore.useA2DPForDockedTTS}
+                        onValueChange={value =>
+                          voiceModeStore.setUseA2DPForDockedTTS(value)
+                        }
+                      />
+                    </View>
+                    <Divider />
                   </>
                 )}
 

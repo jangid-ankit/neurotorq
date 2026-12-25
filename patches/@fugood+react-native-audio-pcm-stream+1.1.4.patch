@@ -1,15 +1,52 @@
 diff --git a/node_modules/@fugood/react-native-audio-pcm-stream/ios/RNLiveAudioStream.m b/node_modules/@fugood/react-native-audio-pcm-stream/ios/RNLiveAudioStream.m
-index a5365d5..d6a67fe 100644
+index a5365d5..8c4f1d2 100644
 --- a/node_modules/@fugood/react-native-audio-pcm-stream/ios/RNLiveAudioStream.m
 +++ b/node_modules/@fugood/react-native-audio-pcm-stream/ios/RNLiveAudioStream.m
-@@ -42,6 +42,10 @@ RCT_EXPORT_METHOD(start) {
-         RCTLog(@"[RNLiveAudioStream] Problem setting up AVAudioSession category and mode. Error: %@", error);
-         return;
+@@ -26,22 +26,29 @@ RCT_EXPORT_METHOD(start) {
+     NSError *error = nil;
+     BOOL success;
+ 
+-    // Apple recommended:
+-    // Instead of setting your category and mode properties independently, set them at the same time
+-    if (@available(iOS 10.0, *)) {
+-        success = [audioSession setCategory: AVAudioSessionCategoryPlayAndRecord
+-                                       mode: AVAudioSessionModeDefault
+-                                    options: AVAudioSessionCategoryOptionDefaultToSpeaker |
+-                                             AVAudioSessionCategoryOptionAllowBluetooth |
+-                                             AVAudioSessionCategoryOptionAllowAirPlay
+-                                      error: &error];
+-    } else {
+-        success = [audioSession setCategory: AVAudioSessionCategoryPlayAndRecord withOptions: AVAudioSessionCategoryOptionDefaultToSpeaker error: &error];
+-        success = [audioSession setMode: AVAudioSessionModeDefault error: &error] && success;
+-    }
+-    if (!success || error != nil) {
+-        RCTLog(@"[RNLiveAudioStream] Problem setting up AVAudioSession category and mode. Error: %@", error);
+-        return;
++    // When VoiceSessionCoordinator (CallKit or Direct Docked) owns the session,
++    // do not override category/mode/options or call setActive:YES manually.
++    BOOL coordinatorOwnsAudio = [[NSUserDefaults standardUserDefaults] boolForKey:@"NeuroTorq.VoiceSessionOwnsAudio"];
++    if (!coordinatorOwnsAudio) {
++        // Apple recommended:
++        // Instead of setting your category and mode properties independently, set them at the same time
++        if (@available(iOS 10.0, *)) {
++            success = [audioSession setCategory: AVAudioSessionCategoryPlayAndRecord
++                                           mode: AVAudioSessionModeDefault
++                                        options: AVAudioSessionCategoryOptionDefaultToSpeaker |
++                                                 AVAudioSessionCategoryOptionAllowBluetooth |
++                                                 AVAudioSessionCategoryOptionAllowAirPlay
++                                          error: &error];
++        } else {
++            success = [audioSession setCategory: AVAudioSessionCategoryPlayAndRecord withOptions: AVAudioSessionCategoryOptionDefaultToSpeaker error: &error];
++            success = [audioSession setMode: AVAudioSessionModeDefault error: &error] && success;
++        }
++        if (!success || error != nil) {
++            RCTLog(@"[RNLiveAudioStream] Problem setting up AVAudioSession category and mode. Error: %@", error);
++            return;
++        }
++        if (![audioSession setActive:YES error:&error]) {
++            RCTLog(@"[RNLiveAudioStream] Problem activating AVAudioSession. Error: %@", error);
++            return;
++        }
      }
-+    if (![audioSession setActive:YES error:&error]) {
-+        RCTLog(@"[RNLiveAudioStream] Problem activating AVAudioSession. Error: %@", error);
-+        return;
-+    }
  
      _recordState.mIsRunning = true;
- 

@@ -24,6 +24,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import {useTheme} from '../../hooks';
 import {voiceModeStore} from '../../store';
+import {voiceSession} from '../../native/voiceSession';
 import {L10nContext} from '../../utils';
 import {CloseIcon, MicrophoneIcon, MicrophoneOffIcon} from '../../assets/icons';
 import {VoiceCloud, voiceVisual} from '../VoiceCloud';
@@ -55,6 +56,8 @@ export const VoiceModeView: React.FC = observer(() => {
     lastError,
     l10n.voiceMode,
     voiceModeStore.ride,
+    voiceSession.supported,
+    voiceModeStore.coordinatorState,
   );
   const {title, hint} = status;
   useAnnounceVoiceStatus(status, true);

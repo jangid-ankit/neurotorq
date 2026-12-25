@@ -140,7 +140,7 @@ describe('VoiceModeStore', () => {
     );
   });
 
-  it('persists the Settings override, voice offload, and EarPods flags, and unlock only in E2E builds', () => {
+  it('persists the Settings override, voice offload, audio mode, and EarPods flags, and unlock only in E2E builds', () => {
     (global as any).__DEV__ = true;
     (global as any).__E2E__ = false;
     const dev = new VoiceModeStore();
@@ -151,6 +151,8 @@ describe('VoiceModeStore', () => {
           'userVoiceModeOverride',
           'useAutoReleaseVoice',
           'earpodsTriggerEnabled',
+          'voiceAudioMode',
+          'useA2DPForDockedTTS',
         ],
       }),
     );
@@ -164,10 +166,34 @@ describe('VoiceModeStore', () => {
           'userVoiceModeOverride',
           'useAutoReleaseVoice',
           'earpodsTriggerEnabled',
+          'voiceAudioMode',
+          'useA2DPForDockedTTS',
           'unlockOverride',
         ],
       }),
     );
+  });
+
+  it('defaults audio mode to automatic with A2DP TTS enabled and tracks coordinator state', () => {
+    const store = new VoiceModeStore();
+    expect(store.voiceAudioMode).toBe('automatic');
+    expect(store.useA2DPForDockedTTS).toBe(true);
+    expect(store.coordinatorState).toBe('idle');
+    expect(store.activeAudioPipeline).toBeNull();
+
+    store.setVoiceAudioMode('callKitHFP');
+    expect(store.voiceAudioMode).toBe('callKitHFP');
+
+    store.setUseA2DPForDockedTTS(false);
+    expect(store.useA2DPForDockedTTS).toBe(false);
+
+    store.setCoordinatorState('listening', 'callKitHFP');
+    expect(store.coordinatorState).toBe('listening');
+    expect(store.activeAudioPipeline).toBe('callKitHFP');
+
+    store.setCoordinatorState('idle', null);
+    expect(store.coordinatorState).toBe('idle');
+    expect(store.activeAudioPipeline).toBeNull();
   });
 
   it('defaults voice auto-release to enabled and respects both the toggle and holds', () => {

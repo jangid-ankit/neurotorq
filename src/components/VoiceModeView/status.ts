@@ -27,11 +27,28 @@ export const voiceStatus = (
   error: VoiceError | null,
   strings: VoiceModeStrings,
   ride: 'off' | 'warming' | 'waiting' | 'command' = 'off',
+  onDemand = false,
+  coordinatorState:
+    | 'idle'
+    | 'activating'
+    | 'listening'
+    | 'thinking'
+    | 'speaking'
+    | 'ending' = 'idle',
 ): {title: string; hint: string; isError: boolean} => {
   if (phase === 'listening' && ride === 'waiting' && !error) {
+    if (onDemand && coordinatorState === 'activating') {
+      return {
+        title: 'Activating audio',
+        hint: 'Connecting microphone session…',
+        isError: false,
+      };
+    }
     return {
       title: 'ENT ready',
-      hint: 'Mic on · Tap ENT for one question. Close or mute to end ride voice.',
+      hint: onDemand
+        ? 'Mic off until ENT · Tap ENT for one question. Close or mute to end ride voice.'
+        : 'Mic on · Tap ENT for one question. Close or mute to end ride voice.',
       isError: false,
     };
   }

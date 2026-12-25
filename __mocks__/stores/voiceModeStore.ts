@@ -33,6 +33,16 @@ class MockVoiceModeStore {
   userVoiceModeOverride: boolean | null = null;
   useAutoReleaseVoice: boolean = true;
   earpodsTriggerEnabled: boolean = true;
+  voiceAudioMode: 'callKitHFP' | 'directDocked' | 'automatic' = 'automatic';
+  useA2DPForDockedTTS: boolean = true;
+  coordinatorState:
+    | 'idle'
+    | 'activating'
+    | 'listening'
+    | 'thinking'
+    | 'speaking'
+    | 'ending' = 'idle';
+  activeAudioPipeline: 'callKitHFP' | 'directDocked' | null = null;
   private autoReleaseDisabledReasons = new Set<string>();
 
   setPhase: jest.Mock;
@@ -43,6 +53,9 @@ class MockVoiceModeStore {
   setUserVoiceModeOverride: jest.Mock;
   updateUseAutoReleaseVoice: jest.Mock;
   updateEarpodsTriggerEnabled: jest.Mock;
+  setVoiceAudioMode: jest.Mock;
+  setUseA2DPForDockedTTS: jest.Mock;
+  setCoordinatorState: jest.Mock;
   disableAutoRelease: jest.Mock;
   enableAutoRelease: jest.Mock;
 
@@ -57,6 +70,9 @@ class MockVoiceModeStore {
       setUserVoiceModeOverride: false,
       updateUseAutoReleaseVoice: false,
       updateEarpodsTriggerEnabled: false,
+      setVoiceAudioMode: false,
+      setUseA2DPForDockedTTS: false,
+      setCoordinatorState: false,
       disableAutoRelease: false,
       enableAutoRelease: false,
     });
@@ -75,6 +91,30 @@ class MockVoiceModeStore {
         this.earpodsTriggerEnabled = enabled;
       });
     });
+    this.setVoiceAudioMode = jest.fn(
+      (mode: 'callKitHFP' | 'directDocked' | 'automatic') => {
+        runInAction(() => {
+          this.voiceAudioMode = mode;
+        });
+      },
+    );
+    this.setUseA2DPForDockedTTS = jest.fn((enabled: boolean) => {
+      runInAction(() => {
+        this.useA2DPForDockedTTS = enabled;
+      });
+    });
+    this.setCoordinatorState = jest.fn(
+      (
+        state: MockVoiceModeStore['coordinatorState'],
+        pipeline: 'callKitHFP' | 'directDocked' | null = this
+          .activeAudioPipeline,
+      ) => {
+        runInAction(() => {
+          this.coordinatorState = state;
+          this.activeAudioPipeline = state === 'idle' ? null : pipeline;
+        });
+      },
+    );
     this.disableAutoRelease = jest.fn((reason: string) => {
       this.autoReleaseDisabledReasons.add(reason);
     });
@@ -152,6 +192,10 @@ class MockVoiceModeStore {
       this.userVoiceModeOverride = null;
       this.useAutoReleaseVoice = true;
       this.earpodsTriggerEnabled = true;
+      this.voiceAudioMode = 'automatic';
+      this.useA2DPForDockedTTS = true;
+      this.coordinatorState = 'idle';
+      this.activeAudioPipeline = null;
       this.autoReleaseDisabledReasons.clear();
     });
   }
