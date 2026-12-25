@@ -396,7 +396,7 @@ describe('useVoiceMode', () => {
       }
       expect(AudioRecord.start).toHaveBeenCalledTimes(1);
       expect(AudioRecord.stop).not.toHaveBeenCalled();
-      expect(chatSessionStore.resetActiveSession).not.toHaveBeenCalled();
+      expect(chatSessionStore.resetActiveSession).toHaveBeenCalledTimes(4);
     });
 
     it('prepares the active chat on CPU before opening the mic', async () => {
@@ -462,8 +462,10 @@ describe('useVoiceMode', () => {
         expect(voiceModeStore.ride).toBe('command');
         utterance();
         expect(turns).toHaveLength(count);
-        utterance();
         await act(async () => turns[count - 1].finish('answered'));
+        // Continuous multi-turn: stays listening in 'command' until ENT closes it.
+        expect(voiceModeStore.ride).toBe('command');
+        act(() => button.mock.calls[0][0]());
         expect(voiceModeStore.ride).toBe('waiting');
         utterance();
         expect(turns).toHaveLength(count);
@@ -492,12 +494,14 @@ describe('useVoiceMode', () => {
         speak(700, IDLE);
         expect(turns).toHaveLength(count);
         await act(async () => turns[count - 1].finish('answered'));
+        expect(voiceModeStore.ride).toBe('command');
+        act(() => button.mock.calls[0][0]());
         expect(voiceModeStore.ride).toBe('waiting');
         expect(telemetryStore.isPolling).toBe(true);
       }
     });
 
-    it('expires an unvoiced ENT request even without more callbacks', async () => {
+    it('keeps listening through silence until ENT closes the conversation', async () => {
       jest.useFakeTimers();
       try {
         const {hook, turns} = renderVoiceMode();
@@ -508,6 +512,8 @@ describe('useVoiceMode', () => {
         act(() => button.mock.calls[0][0]());
         speak(100);
         act(() => jest.advanceTimersByTime(8000));
+        expect(voiceModeStore.ride).toBe('command');
+        act(() => button.mock.calls[0][0]());
         expect(voiceModeStore.ride).toBe('waiting');
         speak(500);
         speak(700, SILENT);

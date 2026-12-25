@@ -179,6 +179,7 @@ class VoiceModeController {
   private offEnt: (() => void) | null = null;
   private releaseRide: (() => void) | null = null;
   private onDemandRide = false;
+  private rideConversationActive = false;
   private offSessionState: (() => void) | null = null;
   private offSessionInterruption: (() => void) | null = null;
   private activatingTurn = false;
@@ -453,32 +454,42 @@ class VoiceModeController {
     if (!this.releaseRide) {
       this.exit('ent');
     } else if (this.turn) {
+      this.rideConversationActive = false;
       this.turn.interrupt();
     } else if (this.activatingTurn) {
+      this.rideConversationActive = false;
       this.activatingTurn = false;
       this.endOnDemandSession('ent_cancel_activating');
       voiceModeStore.setRide('waiting');
     } else if (this.isListening(session)) {
-      if (voiceModeStore.ride === 'command') {
-        this.expireCommand('entCancel');
+      if (voiceModeStore.ride === 'command' || this.rideConversationActive) {
+        this.rideConversationActive = false;
+        this.expireCommand('entClose');
       } else if (voiceModeStore.ride === 'waiting') {
+        this.rideConversationActive = true;
         if (this.onDemandRide) {
-          this.beginOnDemandTurn(session);
+          this.beginOnDemandTurn(session, true);
         } else {
+          chatSessionStore.resetActiveSession();
           this.endpointer.reset();
           voiceModeStore.setLastError(null);
-          this.commandDeadline = Date.now() + 8000;
+          this.commandDeadline = 0;
           voiceModeStore.setRide('command');
           traceRoute();
-          this.watchEndpoint(session);
         }
       }
     }
   }
 
-  private async beginOnDemandTurn(session: number): Promise<void> {
+  private async beginOnDemandTurn(
+    session: number,
+    resetSession = true,
+  ): Promise<void> {
     if (this.activatingTurn || !this.isListening(session)) {
       return;
+    }
+    if (resetSession) {
+      chatSessionStore.resetActiveSession();
     }
     this.activatingTurn = true;
     this.endpointer.reset();
@@ -487,6 +498,7 @@ class VoiceModeController {
     vtrace('session.begin.request', {
       mode: voiceModeStore.voiceAudioMode,
       app: AppState.currentState,
+      resetSession,
     });
     try {
       const snapshot = await voiceSession.beginTurn(
@@ -512,12 +524,12 @@ class VoiceModeController {
         in: snapshot.inputs.join(','),
         out: snapshot.outputs.join(','),
       });
-      this.commandDeadline = Date.now() + 8000;
+      this.commandDeadline = 0;
       voiceModeStore.setRide('command');
       await this.startCapture(session);
-      this.watchEndpoint(session);
     } catch (err) {
       this.activatingTurn = false;
+      this.rideConversationActive = false;
       const message = err instanceof Error ? err.message : String(err);
       vtrace('session.begin.fail', {err: message});
       voiceModeStore.setCoordinatorState('idle', null);
@@ -586,6 +598,7 @@ class VoiceModeController {
         hondaBTU.setRideActive(false);
       }
       this.onDemandRide = false;
+      this.rideConversationActive = false;
       this.activatingTurn = false;
       voiceModeStore.setCoordinatorState('idle', null);
       modelStore.enableAutoRelease(reason);
@@ -596,6 +609,7 @@ class VoiceModeController {
 
   private handleEntInterruption(): void {
     this.clearEndpointTimer();
+    this.rideConversationActive = false;
     this.activatingTurn = false;
     this.stopCapture();
     if (this.turn) {
@@ -623,6 +637,7 @@ class VoiceModeController {
       return this.exiting ?? Promise.resolve();
     }
     this.open = false;
+    this.rideConversationActive = false;
     this.session++;
     this.micRetried = false;
     this.pausedByInterruption = false;
@@ -879,6 +894,7 @@ class VoiceModeController {
             return;
           }
           if (
+            this.commandDeadline > 0 &&
             Date.now() >= this.commandDeadline &&
             !this.endpointer.hasSpeech
           ) {
@@ -1003,9 +1019,6 @@ class VoiceModeController {
       voiceModeStore.setRide('waiting');
     } else {
       this.stopCapture();
-      if (this.onDemandRide) {
-        voiceModeStore.setRide('waiting');
-      }
     }
     this.setPhase('transcribing', by);
     if (this.onDemandRide) {
@@ -1039,15 +1052,43 @@ class VoiceModeController {
           return;
         }
         this.turn = null;
-        if (this.onDemandRide) {
-          this.endOnDemandSession(outcome);
-        }
         this.setPhase('listening', outcome);
         const error = FAILURES[outcome];
         if (error) {
           voiceModeStore.setLastError(error);
         }
-        if (!this.releaseRide) {
+        if (this.releaseRide) {
+          if (this.rideConversationActive) {
+            // Continuous multi-turn Ride Voice: stay in the same conversation
+            // and keep listening until the rider presses ENT again.
+            this.endpointer.reset();
+            this.commandDeadline = 0;
+            if (this.onDemandRide) {
+              const needsReopenForMic =
+                voiceModeStore.activeAudioPipeline === 'directDocked' &&
+                voiceModeStore.useA2DPForDockedTTS;
+              if (needsReopenForMic) {
+                voiceSession.endTurn('next_turn');
+                this.beginOnDemandTurn(session, false);
+              } else {
+                voiceModeStore.setRide('command');
+                voiceModeStore.setCoordinatorState(
+                  'listening',
+                  voiceModeStore.activeAudioPipeline,
+                );
+                voiceSession.setPhase('listening');
+                this.startCapture(session);
+              }
+            } else {
+              voiceModeStore.setRide('command');
+            }
+          } else {
+            if (this.onDemandRide) {
+              this.endOnDemandSession(outcome);
+            }
+            voiceModeStore.setRide('waiting');
+          }
+        } else {
           this.startCapture(session);
         }
       });

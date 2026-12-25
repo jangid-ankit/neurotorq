@@ -1,4 +1,4 @@
-import {act, renderHook} from '@testing-library/react-native';
+import {act, renderHook, waitFor} from '@testing-library/react-native';
 import {AppState} from 'react-native';
 import AudioRecord from '@fugood/react-native-audio-pcm-stream';
 import {fromByteArray} from 'base64-js';
@@ -7,6 +7,7 @@ import {mockASRStore} from '../../../__mocks__/stores/asrStore';
 import {mockModelStore} from '../../../__mocks__/stores/modelStore';
 import {mockTTSStore} from '../../../__mocks__/stores/ttsStore';
 import {mockVoiceModeStore} from '../../../__mocks__/stores/voiceModeStore';
+import {chatSessionStore} from '../../store';
 import {hondaBTU} from '../../native/hondaBTU';
 import {voiceSession} from '../../native/voiceSession';
 import type {VoiceEngine, VoiceTurnEvents} from '../../services/voice';
@@ -184,16 +185,18 @@ describe('useVoiceMode on-demand VoiceSessionCoordinator path', () => {
     expect(hondaBTU.setRideActive).not.toHaveBeenCalled();
   });
 
-  it('activates VoiceSessionCoordinator on ENT, switches for TTS, and tears down after turn', async () => {
+  it('activates VoiceSessionCoordinator on ENT, loops continuously across turns, closes on next ENT, and starts fresh after', async () => {
     await enterRide();
 
     mockVoiceModeStore.setVoiceAudioMode('callKitHFP');
     mockVoiceModeStore.setUseA2DPForDockedTTS(false);
 
+    // 1st ENT press: starts a new conversation and activates audio.
     await act(async () => {
       onEnt?.();
     });
 
+    expect(chatSessionStore.resetActiveSession).toHaveBeenCalledTimes(1);
     expect(voiceSession.beginTurn).toHaveBeenCalledWith('callKitHFP', false);
     expect(mockVoiceModeStore.ride).toBe('command');
     expect(mockVoiceModeStore.coordinatorState).toBe('listening');
@@ -219,15 +222,36 @@ describe('useVoiceMode on-demand VoiceSessionCoordinator path', () => {
     });
     expect(voiceSession.prepareForTTS).toHaveBeenCalledTimes(1);
 
+    // Turn finishes: stays in the SAME conversation and reopens the mic.
     await act(async () => {
       finishTurn?.('answered');
     });
 
-    expect(voiceSession.endTurn).toHaveBeenCalledWith('answered');
+    expect(voiceSession.endTurn).not.toHaveBeenCalled();
+    expect(chatSessionStore.resetActiveSession).toHaveBeenCalledTimes(1);
+    expect(mockVoiceModeStore.ride).toBe('command');
+    expect(mockVoiceModeStore.coordinatorState).toBe('listening');
+    expect(voiceSession.setPhase).toHaveBeenCalledWith('listening');
+    await waitFor(() => expect(AudioRecord.start).toHaveBeenCalledTimes(2));
+
+    // 2nd ENT press while listening closes the conversation and releases audio.
+    act(() => {
+      onEnt?.();
+    });
+
+    expect(voiceSession.endTurn).toHaveBeenCalledWith('entClose');
     expect(mockVoiceModeStore.ride).toBe('waiting');
     expect(mockVoiceModeStore.coordinatorState).toBe('idle');
-    // Mic must NOT reopen between turns.
-    expect(AudioRecord.start).toHaveBeenCalledTimes(1);
+
+    // 3rd ENT press after closing starts a BRAND-NEW conversation.
+    await act(async () => {
+      onEnt?.();
+    });
+
+    expect(chatSessionStore.resetActiveSession).toHaveBeenCalledTimes(2);
+    expect(mockVoiceModeStore.ride).toBe('command');
+    expect(mockVoiceModeStore.coordinatorState).toBe('listening');
+    await waitFor(() => expect(AudioRecord.start).toHaveBeenCalledTimes(3));
   });
 
   it('stays armed in background and cancels cleanly when ENT fires during activation', async () => {
