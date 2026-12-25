@@ -34,6 +34,7 @@ class MockVoiceModeStore {
   useAutoReleaseVoice: boolean = true;
   earpodsTriggerEnabled: boolean = true;
   bikeDisplayName: string = 'CB350RS';
+  autoRequestPhoneMode: boolean = false;
   voiceAudioMode: 'callKitHFP' | 'directDocked' | 'automatic' = 'automatic';
   useA2DPForDockedTTS: boolean = true;
   coordinatorState:
@@ -55,6 +56,7 @@ class MockVoiceModeStore {
   updateUseAutoReleaseVoice: jest.Mock;
   updateEarpodsTriggerEnabled: jest.Mock;
   setBikeDisplayName: jest.Mock;
+  setAutoRequestPhoneMode: jest.Mock;
   setVoiceAudioMode: jest.Mock;
   setUseA2DPForDockedTTS: jest.Mock;
   setCoordinatorState: jest.Mock;
@@ -108,6 +110,11 @@ class MockVoiceModeStore {
     this.setBikeDisplayName = jest.fn((name: string) => {
       runInAction(() => {
         this.bikeDisplayName = name.trim() || 'CB350RS';
+      });
+    });
+    this.setAutoRequestPhoneMode = jest.fn((enabled: boolean) => {
+      runInAction(() => {
+        this.autoRequestPhoneMode = enabled;
       });
     });
     this.setCoordinatorState = jest.fn(

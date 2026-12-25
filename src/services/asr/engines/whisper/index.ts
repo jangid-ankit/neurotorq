@@ -201,7 +201,10 @@ export class WhisperAsrEngine implements AsrEngine {
         // CoreML sidecar is an optional accelerator; absence degrades to the
         // GGUF CPU path. Falling back to CPU never blocks transcription.
         useCoreMLIos: Platform.OS === 'ios' && !cpuOnly,
-        ...(cpuOnly && {useGpu: false}),
+        // whisper.rn's prebuilt iOS xcframework does not copy kernels/*.metal
+        // into the app bundle, so Metal init fails and GGML aborts.
+        // Force CPU+Accelerate on iOS unless Metal resources are bundled.
+        useGpu: Platform.OS === 'ios' ? false : !cpuOnly,
       });
       if (generation !== this.generation) {
         await context.release().catch(() => {});

@@ -176,6 +176,22 @@ export const SetupConfigurationScreen: React.FC = observer(() => {
                   onValueChange={hondaBTU.setAllowTap}
                 />
               </View>
+
+              <View style={styles.row}>
+                <View style={styles.rowText}>
+                  <Text variant="bodyLarge">Auto-enable Phone mode</Text>
+                  <Text
+                    variant="bodySmall"
+                    style={{color: theme.colors.onSurfaceVariant}}>
+                    After tapping Connect, route ENT to NeuroTorq automatically
+                  </Text>
+                </View>
+                <Switch
+                  accessibilityLabel="Auto-enable Phone mode"
+                  value={voiceModeStore.autoRequestPhoneMode}
+                  onValueChange={v => voiceModeStore.setAutoRequestPhoneMode(v)}
+                />
+              </View>
             </>
           ) : (
             <Text

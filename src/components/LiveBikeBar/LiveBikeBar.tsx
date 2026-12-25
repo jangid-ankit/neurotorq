@@ -1,5 +1,5 @@
-import React, {useEffect, useState} from 'react';
-import {StyleSheet, View} from 'react-native';
+import React, {useEffect, useRef, useState} from 'react';
+import {AppState, StyleSheet, View} from 'react-native';
 import {observer} from 'mobx-react';
 import {useNavigation} from '@react-navigation/native';
 import {Button, Chip, Text} from 'react-native-paper';
@@ -151,6 +151,7 @@ export const LiveBikeBar: React.FC = observer(() => {
   const [hondaInfo, setHondaInfo] = useState<HondaState>();
   const [hint, setHint] = useState<string | null>(null);
   const [busyConnect, setBusyConnect] = useState(false);
+  const autoModePendingRef = useRef(false);
 
   useEffect(() => {
     if (!hondaBTU.supported) {
@@ -158,6 +159,17 @@ export const LiveBikeBar: React.FC = observer(() => {
     }
     return hondaBTU.observe(setHondaInfo);
   }, []);
+
+  useEffect(() => {
+    if (
+      autoModePendingRef.current &&
+      hondaInfo?.canRequestMode &&
+      AppState.currentState === 'active'
+    ) {
+      autoModePendingRef.current = false;
+      hondaBTU.requestPhoneMode();
+    }
+  }, [hondaInfo?.canRequestMode]);
 
   const bikeName = voiceModeStore.bikeDisplayName || 'CB350RS';
   const obdConnected = Boolean(telemetryStore.connectedDeviceId);
@@ -175,6 +187,7 @@ export const LiveBikeBar: React.FC = observer(() => {
     setBusyConnect(true);
     try {
       if (anyConnected) {
+        autoModePendingRef.current = false;
         if (hondaBTU.supported && hondaEnabled) {
           hondaBTU.setEnabled(false);
         }
@@ -184,6 +197,7 @@ export const LiveBikeBar: React.FC = observer(() => {
         return;
       }
 
+      autoModePendingRef.current = voiceModeStore.autoRequestPhoneMode;
       if (hondaBTU.supported) {
         hondaBTU.setEnabled(true);
       }
@@ -296,6 +310,27 @@ export const LiveBikeBar: React.FC = observer(() => {
           ]}>
           {hondaStatus.label}
         </Chip>
+
+        {hondaInfo?.canRequestMode ? (
+          <Chip
+            compact
+            icon="phone-bluetooth"
+            onPress={() => {
+              setHint(null);
+              hondaBTU.requestPhoneMode();
+            }}
+            style={[
+              styles.chip,
+              {backgroundColor: theme.colors.tertiaryContainer},
+            ]}
+            textStyle={[
+              styles.chipText,
+              {color: theme.colors.onTertiaryContainer},
+            ]}
+            testID="ride-phone-mode-chip">
+            Phone mode
+          </Chip>
+        ) : null}
 
         <Chip
           compact

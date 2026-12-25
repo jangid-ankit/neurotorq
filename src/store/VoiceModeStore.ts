@@ -63,6 +63,8 @@ export class VoiceModeStore {
   earpodsTriggerEnabled: boolean = true;
   /** User-configurable bike display name shown on daily riding controls. */
   bikeDisplayName: string = 'CB350RS';
+  /** Automatically request Honda Phone mode once after tapping Connect. */
+  autoRequestPhoneMode: boolean = false;
   /** Audio session mode for on-demand Ride Voice (resolved once per ENT tap). */
   voiceAudioMode: VoiceAudioMode = 'automatic';
   /** Switch Direct Docked sessions to .playback for A2DP TTS output. */
@@ -87,6 +89,7 @@ export class VoiceModeStore {
             'useAutoReleaseVoice',
             'earpodsTriggerEnabled',
             'bikeDisplayName',
+            'autoRequestPhoneMode',
             'voiceAudioMode',
             'useA2DPForDockedTTS',
             'unlockOverride',
@@ -96,6 +99,7 @@ export class VoiceModeStore {
             'useAutoReleaseVoice',
             'earpodsTriggerEnabled',
             'bikeDisplayName',
+            'autoRequestPhoneMode',
             'voiceAudioMode',
             'useA2DPForDockedTTS',
           ],
@@ -171,6 +175,10 @@ export class VoiceModeStore {
 
   setBikeDisplayName(name: string): void {
     this.bikeDisplayName = name.trim() || 'CB350RS';
+  }
+
+  setAutoRequestPhoneMode(enabled: boolean): void {
+    this.autoRequestPhoneMode = enabled;
   }
 
   setUseA2DPForDockedTTS(enabled: boolean): void {
