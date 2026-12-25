@@ -64,6 +64,7 @@
 	<array>
 		<string>bluetooth-central</string>
 		<string>audio</string>
+		<string>voip</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>NeuroTorq AI uses your camera to capture images and video for local AI analysis only. All processing happens on your device and no images are transmitted to external servers.</string>
