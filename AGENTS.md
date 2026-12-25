@@ -1,13 +1,36 @@
-# Agent Instructions
+# AGENTS.md
 
-General:
+iOS-only, offline-first motorcycle voice assistant (React Native, TypeScript, MobX, Swift).
 
-- Skip android/ when searching or editing unless explicitly asked; active development is iOS-only.
+## Directory Map
+- `ios/NeuroTorq/` — Native BLE (`HondaBTUManager.swift`, `HondaENT.swift`), CallKit/audio (`CallKitSessionController.swift`, `VoiceSessionCoordinator.swift`, `VoiceSessionModule.*`), `Info.plist`.
+- `src/native/` — JS bridges (`hondaBTU.ts`, `voiceSession.ts`).
+- `src/hooks/` — `useVoiceMode.ts`, `useChatSession.ts`, `useVoiceCapture.ts`.
+- `src/store/` — `VoiceModeStore.ts`, `ModelStore.ts`, `TTSStore.ts`, `ChatSessionStore.ts`, `ASRStore.ts`.
+- `src/services/voice/` — `endpointer.ts`, `cascadeEngine.ts`, `types.ts`.
+- `src/telemetry/` — `TelemetryStore.ts`, `deterministicIntent.ts`.
+- `src/screens/NeuroTorq/`, `src/screens/SettingsScreen/`, `src/components/VoiceModeView/`.
+- `patches/` — Postinstall patches (`@fugood/react-native-audio-pcm-stream`, `@pocketpalai/react-native-speech`, etc.).
+- `docs/` — `neurotorq-architecture.md`, `honda-btu.md`, `neurotorq-handoff.md`.
 
-Before opening a pull request:
+## Commands
+- Install/patches: `yarn install` (`cd ios && pod install`)
+- Metro / Simulator: `yarn start` · `yarn ios`
+- iOS build (no sign): `cd ios && xcodebuild -workspace NeuroTorq.xcworkspace -scheme NeuroTorq -configuration Debug -sdk iphonesimulator -arch $(uname -m) ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO COMPILER_INDEX_STORE_ENABLE=NO build`
+- Lint / Typecheck / Test: `yarn lint` · `yarn typecheck` · `yarn test`
+- Focused voice tests: `yarn test --runInBand --coverage=false useVoiceMode.test.ts useVoiceMode.onDemand.test.ts VoiceModeView.test.tsx VoiceModeStore.test.ts HondaPanel.test.tsx`
 
-- `yarn lint`, `yarn typecheck` and `yarn test` pass. PRs with failing CI are not reviewed.
-- One logical change, on a feature branch off the latest `main`. Follow the existing pattern for what you're changing; don't add parallel stores, registries or abstractions.
-- Edit only `src/locales/en.json`; other locales come from Weblate.
-- Run the change on at least one platform (device, simulator or emulator) and say on the PR how you verified it. Never claim a check you didn't run.
-- E2E builds and specs: `e2e/README.md`. Maintainer workflows, for reference: https://github.com/a-ghorbani/pocketpal-dev-team
+## Working Rules
+- Skip `android/` unless explicitly asked; active development is iOS-only.
+- Edit only `src/locales/en.json` for strings; other locales come from Weblate.
+- Keep edits minimal; follow existing stores/patterns (no parallel registries or abstractions).
+- Inspect `git diff --stat` when code context is needed; prefer targeted file reads over broad repo scans.
+- On a feature branch off `main`, keep commits logical and verify on device/simulator without claiming unrun checks.
+
+## Handoff Protocol
+Whenever the user types `handoff`, overwrite `.ai/STATE.md` using the strict schema below (under 100 lines) and stop immediately:
+- `## Goal` (1–2 lines)
+- `## Changed Files` (paths only)
+- `## Verified` (commands/tests run and pass/fail status)
+- `## Decisions & Blockers` (unresolved choices or gotchas only)
+- `## Next Steps` (numbered, concrete checklist with target file paths)

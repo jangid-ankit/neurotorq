@@ -121,3 +121,6 @@ workflows/
 *.dSYM.zip
 *.log
 ios/build/
+
+# AI agent handoff state
+.ai/
