@@ -332,18 +332,18 @@ export const LiveBikeBar: React.FC = observer(() => {
 
 const styles = StyleSheet.create({
   surface: {
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    gap: 8,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    gap: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
   actionsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 10,
   },
   primaryAction: {
-    flex: 1.25,
+    flex: 1.15,
     borderRadius: 12,
   },
   voiceAction: {
@@ -351,7 +351,7 @@ const styles = StyleSheet.create({
     borderRadius: 12,
   },
   actionContent: {
-    minHeight: 44,
+    minHeight: 42,
   },
   actionLabel: {
     fontSize: 13,
@@ -361,7 +361,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     alignItems: 'center',
-    gap: 6,
+    gap: 8,
   },
   chip: {
     borderRadius: 8,

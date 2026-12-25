@@ -181,13 +181,14 @@ export const HondaPanel = observer(function HondaPanelView() {
 });
 
 const styles = StyleSheet.create({
-  fallback: {padding: 20},
-  panel: {padding: 12, gap: 12, paddingBottom: 32},
-  cardBody: {gap: 12},
+  fallback: {padding: 16},
+  panel: {padding: 16, gap: 16, paddingBottom: 36},
+  cardBody: {paddingHorizontal: 16, paddingVertical: 16, gap: 14},
   row: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: 12,
   },
   modeGroup: {gap: 8},
   value: {fontFamily: monoFont},

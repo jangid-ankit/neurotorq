@@ -476,12 +476,12 @@ export function ScannerScreen({
 
 const styles = StyleSheet.create({
   container: {flex: 1},
-  content: {padding: 12, gap: 10, paddingBottom: 32},
+  content: {padding: 16, gap: 14, paddingBottom: 36},
   flex1: {flex: 1},
   flexShrink: {flexShrink: 1},
   banner: {
     borderRadius: 10,
-    padding: 10,
+    padding: 12,
   },
   primaryContent: {
     minHeight: 44,
@@ -491,8 +491,8 @@ const styles = StyleSheet.create({
     textTransform: 'uppercase',
     marginTop: 4,
   },
-  emptyCard: {gap: 6},
-  deviceCard: {gap: 4},
+  emptyCard: {paddingHorizontal: 16, paddingVertical: 16, gap: 6},
+  deviceCard: {paddingHorizontal: 16, paddingVertical: 14, gap: 4},
   deviceHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -505,12 +505,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 8,
   },
-  cardBody: {gap: 8},
+  cardBody: {paddingHorizontal: 16, paddingVertical: 16, gap: 10},
   rowBetween: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    gap: 10,
+    gap: 12,
   },
   monoHighlight: {fontFamily: monoFont},
   monoSmall: {fontFamily: monoFont, fontSize: 11},
@@ -519,5 +519,5 @@ const styles = StyleSheet.create({
   stepCmd: {fontFamily: monoFont, width: 48, fontWeight: '700'},
   stepStatus: {fontFamily: monoFont, width: 100},
   stepRaw: {flex: 1, fontFamily: monoFont, fontSize: 11},
-  gattButtons: {flexDirection: 'row', gap: 8, marginTop: 4},
+  gattButtons: {flexDirection: 'row', gap: 8, marginTop: 6},
 });

@@ -1,28 +1,30 @@
-import React from 'react';
+import React, {useMemo} from 'react';
 import {
   ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
-  Switch,
   Text,
   View,
 } from 'react-native';
-import { BleAdapterState } from '../../bluetooth/types';
-import { getPidMeta } from '../../obd/pids';
-import { PidMetricSnapshot } from '../../obd/types';
-import { RideSummary } from '../../telemetry/csvFormat';
+import {Switch} from 'react-native-paper';
+import {useTheme} from '../../hooks';
+import type {Theme} from '../../utils/types';
+import {BleAdapterState} from '../../bluetooth/types';
+import {getPidMeta} from '../../obd/pids';
+import {PidMetricSnapshot} from '../../obd/types';
+import {RideSummary} from '../../telemetry/csvFormat';
 import {
   estimateConservativeRangeKm,
   FuelTankState,
 } from '../../telemetry/fuelEstimator';
-import { sortSupportedPids } from '../../telemetry/telemetryProfiler';
+import {sortSupportedPids} from '../../telemetry/telemetryProfiler';
 import {
   getSlowIntervalMs,
   HealthCheckSnapshot,
   PidPollMode,
 } from '../../telemetry/tieredPoller';
-import { colors, monoFont } from './theme';
+import {monoFont} from './theme';
 
 export interface LiveRideValues {
   rpm: number | null;
@@ -135,6 +137,8 @@ export function RideScreen({
   onReconnectNow,
   canManualReconnect,
 }: Props): React.JSX.Element {
+  const theme = useTheme();
+  const styles = useMemo(() => createStyles(theme), [theme]);
   const orderedPids = sortSupportedPids(supportedPids);
   const fastCount = orderedPids.filter(p => pidModes[p] === 'fast').length;
   const slowCount = orderedPids.filter(p => pidModes[p] === 'slow').length;
@@ -150,7 +154,10 @@ export function RideScreen({
   );
   const tankPct = Math.max(
     0,
-    Math.min(100, (fuelTank.remainingL / Math.max(1, fuelTank.capacityL)) * 100),
+    Math.min(
+      100,
+      (fuelTank.remainingL / Math.max(1, fuelTank.capacityL)) * 100,
+    ),
   );
 
   return (
@@ -172,7 +179,7 @@ export function RideScreen({
         </View>
       ) : reconnecting ? (
         <View style={styles.reconnectBanner}>
-          <ActivityIndicator color={colors.warning} size="small" />
+          <ActivityIndicator color={theme.colors.tertiary} size="small" />
           <Text style={styles.reconnectText}>
             Link lost — reconnecting (#{reconnectAttempt}
             {reconnectCountdownSec !== null
@@ -228,8 +235,8 @@ export function RideScreen({
                 loggingActive && !loggingPaused
                   ? styles.recDotOn
                   : reconnecting
-                  ? styles.recDotWarn
-                  : styles.recDotOff,
+                    ? styles.recDotWarn
+                    : styles.recDotOff,
               ]}
             />
             <View>
@@ -237,10 +244,10 @@ export function RideScreen({
                 {loggingActive && !loggingPaused
                   ? `AUTO-LOGGING · ${writeWithoutResponse ? 'W/O RESP' : 'WITH RESP'}`
                   : loggingPaused
-                  ? 'PAUSED'
-                  : reconnecting
-                  ? 'HOLDING RIDE'
-                  : 'IDLE'}
+                    ? 'PAUSED'
+                    : reconnecting
+                      ? 'HOLDING RIDE'
+                      : 'IDLE'}
               </Text>
               <Text style={styles.monoSmall}>
                 {live.rowCount} rows · {fastCount} fast / {slowCount} slow · err{' '}
@@ -260,8 +267,6 @@ export function RideScreen({
           <Switch
             value={keepScreenAwake}
             onValueChange={onToggleKeepScreenAwake}
-            trackColor={{ false: colors.border, true: colors.accent }}
-            thumbColor="#FFFFFF"
           />
         </View>
       </View>
@@ -370,9 +375,7 @@ export function RideScreen({
 
       <View style={styles.fuelCard}>
         <View style={styles.rowBetween}>
-          <Text style={styles.sectionLabel}>
-            EST. FUEL ({fuelModelLabel})
-          </Text>
+          <Text style={styles.sectionLabel}>EST. FUEL ({fuelModelLabel})</Text>
           <Pressable style={styles.chipButton} onPress={onFullTankReset}>
             <Text style={styles.chipButtonText}>
               Full Tank ({fuelTank.capacityL.toFixed(0)}L)
@@ -394,9 +397,7 @@ export function RideScreen({
             <Text style={styles.metricUnit}>est. km/L</Text>
           </View>
           <View style={styles.fuelStat}>
-            <Text style={styles.fuelValue}>
-              {live.estFuelUsedL.toFixed(3)}
-            </Text>
+            <Text style={styles.fuelValue}>{live.estFuelUsedL.toFixed(3)}</Text>
             <Text style={styles.metricUnit}>ride L</Text>
           </View>
         </View>
@@ -405,7 +406,7 @@ export function RideScreen({
           <View
             style={[
               styles.barFill,
-              { width: `${tankPct}%` },
+              {width: `${tankPct}%`},
               fuelTank.remainingL <= fuelTank.reserveL && styles.barFillLow,
             ]}
           />
@@ -413,7 +414,8 @@ export function RideScreen({
         <View style={styles.rowBetween}>
           <Text style={styles.monoSmall}>
             Tank: {fuelTank.remainingL.toFixed(2)} /{' '}
-            {fuelTank.capacityL.toFixed(1)} L (res {fuelTank.reserveL.toFixed(1)}L)
+            {fuelTank.capacityL.toFixed(1)} L (res{' '}
+            {fuelTank.reserveL.toFixed(1)}L)
           </Text>
           <Text style={styles.monoSmall}>
             Est. range: {estRangeKm !== null ? `~${estRangeKm} km` : '--'}
@@ -471,8 +473,8 @@ export function RideScreen({
                 mode === 'fast'
                   ? styles.pidRowFast
                   : mode === 'slow'
-                  ? styles.pidRowSlow
-                  : null,
+                    ? styles.pidRowSlow
+                    : null,
               ]}>
               <View style={styles.pidLeft}>
                 <View style={styles.pidTitleLine}>
@@ -520,12 +522,7 @@ export function RideScreen({
                 </Text>
               </View>
 
-              <Switch
-                value={isOn}
-                onValueChange={() => onTogglePid(pid)}
-                trackColor={{ false: colors.border, true: colors.accent }}
-                thumbColor="#FFFFFF"
-              />
+              <Switch value={isOn} onValueChange={() => onTogglePid(pid)} />
             </View>
           );
         })
@@ -557,7 +554,9 @@ export function RideScreen({
                 <Text style={styles.monoSmall}>
                   {ride.rowCount} rows · {ride.distanceEstKm.toFixed(2)} km ·{' '}
                   {ride.estFuelUsedL.toFixed(3)} L · max {ride.maxRpm} rpm
-                  {ride.maxOilTempC !== null ? ` · oil ${ride.maxOilTempC}°C` : ''}
+                  {ride.maxOilTempC !== null
+                    ? ` · oil ${ride.maxOilTempC}°C`
+                    : ''}
                 </Text>
               </View>
               <View style={styles.rideActions}>
@@ -582,320 +581,392 @@ export function RideScreen({
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1 },
-  content: { padding: 16, gap: 10, paddingBottom: 40 },
-  flex1: { flex: 1, gap: 3 },
-  rowBetween: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 8,
-  },
-  reconnectBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: colors.warningSoft,
-    borderColor: colors.warning,
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 12,
-  },
-  reconnectText: { flex: 1, color: colors.warning, fontSize: 12, fontWeight: '600' },
-  offlineCard: {
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 14,
-    gap: 8,
-  },
-  offlineTitle: { color: colors.text, fontSize: 15, fontWeight: '700' },
-  offlineBody: { color: colors.textMuted, fontSize: 12 },
-  statsGrid: { flexDirection: 'row', gap: 8 },
-  statBox: {
-    flex: 1,
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingVertical: 10,
-    alignItems: 'center',
-    gap: 2,
-  },
-  statLabel: { color: colors.textMuted, fontSize: 10, fontWeight: '600' },
-  statValue: {
-    color: colors.text,
-    fontSize: 17,
-    fontWeight: '700',
-    fontFamily: monoFont,
-  },
-  logBar: {
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 12,
-    gap: 10,
-  },
-  logStatusRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  awakeRow: {
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    paddingTop: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  awakeTitle: { color: colors.text, fontSize: 13, fontWeight: '600' },
-  awakeHint: { color: colors.textMuted, fontSize: 11 },
-  logStatusLeft: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  recDot: { width: 10, height: 10, borderRadius: 5 },
-  recDotOn: { backgroundColor: colors.danger },
-  recDotWarn: { backgroundColor: colors.warning },
-  recDotOff: { backgroundColor: colors.textMuted },
-  logStatusTitle: {
-    color: colors.text,
-    fontSize: 12,
-    fontWeight: '800',
-    letterSpacing: 0.6,
-  },
-  controlsRow: { flexDirection: 'row', gap: 8 },
-  primaryButton: {
-    flex: 1,
-    backgroundColor: colors.accent,
-    borderRadius: 12,
-    paddingVertical: 12,
-    alignItems: 'center',
-  },
-  primaryButtonText: { color: '#FFFFFF', fontSize: 14, fontWeight: '700' },
-  secondaryButton: {
-    flex: 1,
-    backgroundColor: colors.surfaceAlt,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingVertical: 12,
-    alignItems: 'center',
-  },
-  secondaryButtonText: { color: colors.text, fontSize: 14, fontWeight: '700' },
-  dangerButton: {
-    backgroundColor: colors.dangerSoft,
-    borderColor: colors.danger,
-    borderWidth: 1,
-    borderRadius: 12,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    alignItems: 'center',
-  },
-  dangerButtonText: { color: colors.danger, fontSize: 14, fontWeight: '700' },
-  disabled: { opacity: 0.4 },
-  lastErrorText: { color: colors.warning, fontSize: 11, fontFamily: monoFont },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  metricCard: {
-    width: '48.7%',
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 14,
-    padding: 12,
-    alignItems: 'center',
-    gap: 2,
-  },
-  metricLabel: {
-    color: colors.textMuted,
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.8,
-  },
-  metricValue: {
-    color: colors.text,
-    fontSize: 32,
-    fontWeight: '700',
-    fontFamily: monoFont,
-  },
-  metricUnit: { color: colors.textMuted, fontSize: 11 },
-  stripCard: {
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 12,
-    gap: 6,
-  },
-  sectionLabel: {
-    color: colors.textMuted,
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.8,
-  },
-  kvRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  kvText: { color: colors.textMuted, fontSize: 12, fontFamily: monoFont },
-  kvVal: { color: colors.text, fontWeight: '700' },
-  fuelCard: {
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 14,
-    padding: 14,
-    gap: 10,
-  },
-  fuelRow: { flexDirection: 'row', justifyContent: 'space-around' },
-  fuelStat: { alignItems: 'center' },
-  fuelValue: {
-    color: colors.text,
-    fontSize: 22,
-    fontWeight: '700',
-    fontFamily: monoFont,
-  },
-  barTrack: {
-    width: '100%',
-    height: 10,
-    backgroundColor: colors.bg,
-    borderRadius: 5,
-    overflow: 'hidden',
-  },
-  barFill: { height: '100%', backgroundColor: colors.success, borderRadius: 5 },
-  barFillLow: { backgroundColor: colors.danger },
-  chipButton: {
-    backgroundColor: colors.accentSoft,
-    borderColor: colors.accent,
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-  },
-  chipButtonText: { color: colors.text, fontSize: 11, fontWeight: '700' },
-  sectionTitle: {
-    color: colors.textMuted,
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.8,
-    textTransform: 'uppercase',
-    marginTop: 6,
-  },
-  presetRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  presetChip: {
-    backgroundColor: colors.surfaceAlt,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  presetChipText: {
-    color: colors.text,
-    fontSize: 11,
-    fontWeight: '700',
-    fontFamily: monoFont,
-  },
-  pidRow: {
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  pidRowFast: {
-    borderColor: colors.success,
-    backgroundColor: '#0E1F1A',
-  },
-  pidRowSlow: {
-    borderColor: colors.warning,
-    backgroundColor: '#1E1A0F',
-  },
-  pidLeft: { flex: 1, gap: 2 },
-  pidTitleLine: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  pidCode: {
-    color: colors.accent,
-    fontFamily: monoFont,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  pidName: { color: colors.text, fontSize: 14, fontWeight: '600', flexShrink: 1 },
-  tierChip: {
-    borderRadius: 6,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderWidth: 1,
-  },
-  tierChipFast: {
-    backgroundColor: colors.successSoft,
-    borderColor: colors.success,
-  },
-  tierChipSlow: {
-    backgroundColor: colors.warningSoft,
-    borderColor: colors.warning,
-  },
-  tierChipText: { fontSize: 9, fontWeight: '800', fontFamily: monoFont },
-  pidValue: {
-    color: colors.text,
-    fontFamily: monoFont,
-    fontSize: 17,
-    fontWeight: '700',
-  },
-  pidMeta: { color: colors.textMuted, fontFamily: monoFont, fontSize: 10 },
-  emptyCard: {
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 14,
-  },
-  mutedText: { color: colors.textMuted, fontSize: 12 },
-  rideItem: {
-    backgroundColor: colors.surface,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  rideItemActive: { borderColor: colors.danger },
-  rideName: { color: colors.text, fontSize: 13, fontWeight: '700' },
-  monoSmall: { color: colors.textMuted, fontSize: 11, fontFamily: monoFont },
-  rideActions: { flexDirection: 'row', gap: 6 },
-  shareChip: {
-    backgroundColor: colors.accentSoft,
-    borderColor: colors.accent,
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  shareChipText: { color: colors.text, fontSize: 11, fontWeight: '700' },
-  deleteChip: {
-    backgroundColor: colors.dangerSoft,
-    borderColor: colors.danger,
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-  },
-  deleteChipText: { color: colors.danger, fontSize: 11, fontWeight: '700' },
-  textSuccess: { color: colors.success },
-  textWarning: { color: colors.warning },
-  textAccent: { color: colors.accent },
-  textDanger: { color: colors.danger },
-});
+const createStyles = (theme: Theme) =>
+  StyleSheet.create({
+    container: {flex: 1, backgroundColor: theme.colors.background},
+    content: {padding: 16, gap: 14, paddingBottom: 40},
+    flex1: {flex: 1, gap: 3},
+    rowBetween: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      gap: 10,
+    },
+    reconnectBanner: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      backgroundColor: theme.colors.tertiaryContainer,
+      borderColor: theme.colors.tertiary,
+      borderWidth: 1,
+      borderRadius: 12,
+      padding: 14,
+    },
+    reconnectText: {
+      flex: 1,
+      color: theme.colors.onTertiaryContainer,
+      fontSize: 12,
+      fontWeight: '600',
+    },
+    offlineCard: {
+      backgroundColor: theme.colors.surface,
+      borderColor: theme.colors.outlineVariant,
+      borderWidth: 1,
+      borderRadius: 12,
+      padding: 16,
+      gap: 8,
+    },
+    offlineTitle: {
+      color: theme.colors.onSurface,
+      fontSize: 15,
+      fontWeight: '700',
+    },
+    offlineBody: {color: theme.colors.onSurfaceVariant, fontSize: 12},
+    statsGrid: {flexDirection: 'row', gap: 10},
+    statBox: {
+      flex: 1,
+      backgroundColor: theme.colors.surface,
+      borderColor: theme.colors.outlineVariant,
+      borderWidth: 1,
+      borderRadius: 12,
+      paddingVertical: 12,
+      paddingHorizontal: 8,
+      alignItems: 'center',
+      gap: 4,
+    },
+    statLabel: {
+      color: theme.colors.onSurfaceVariant,
+      fontSize: 10,
+      fontWeight: '600',
+    },
+    statValue: {
+      color: theme.colors.onSurface,
+      fontSize: 17,
+      fontWeight: '700',
+      fontFamily: monoFont,
+    },
+    logBar: {
+      backgroundColor: theme.colors.surface,
+      borderColor: theme.colors.outlineVariant,
+      borderWidth: 1,
+      borderRadius: 12,
+      padding: 16,
+      gap: 12,
+    },
+    logStatusRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    awakeRow: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: theme.colors.outlineVariant,
+      paddingTop: 12,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 12,
+    },
+    awakeTitle: {
+      color: theme.colors.onSurface,
+      fontSize: 13,
+      fontWeight: '600',
+    },
+    awakeHint: {color: theme.colors.onSurfaceVariant, fontSize: 11},
+    logStatusLeft: {flexDirection: 'row', alignItems: 'center', gap: 10},
+    recDot: {width: 10, height: 10, borderRadius: 5},
+    recDotOn: {backgroundColor: theme.colors.error},
+    recDotWarn: {backgroundColor: theme.colors.tertiary},
+    recDotOff: {backgroundColor: theme.colors.onSurfaceVariant},
+    logStatusTitle: {
+      color: theme.colors.onSurface,
+      fontSize: 12,
+      fontWeight: '800',
+      letterSpacing: 0.6,
+    },
+    controlsRow: {flexDirection: 'row', gap: 10},
+    primaryButton: {
+      flex: 1,
+      backgroundColor: theme.colors.primary,
+      borderRadius: 12,
+      paddingVertical: 12,
+      alignItems: 'center',
+    },
+    primaryButtonText: {
+      color: theme.colors.onPrimary,
+      fontSize: 14,
+      fontWeight: '700',
+    },
+    secondaryButton: {
+      flex: 1,
+      backgroundColor: theme.colors.surfaceVariant,
+      borderColor: theme.colors.outlineVariant,
+      borderWidth: 1,
+      borderRadius: 12,
+      paddingVertical: 12,
+      alignItems: 'center',
+    },
+    secondaryButtonText: {
+      color: theme.colors.onSurfaceVariant,
+      fontSize: 14,
+      fontWeight: '700',
+    },
+    dangerButton: {
+      backgroundColor: theme.colors.errorContainer,
+      borderColor: theme.colors.error,
+      borderWidth: 1,
+      borderRadius: 12,
+      paddingVertical: 12,
+      paddingHorizontal: 16,
+      alignItems: 'center',
+    },
+    dangerButtonText: {
+      color: theme.colors.onErrorContainer,
+      fontSize: 14,
+      fontWeight: '700',
+    },
+    disabled: {opacity: 0.4},
+    lastErrorText: {
+      color: theme.colors.error,
+      fontSize: 11,
+      fontFamily: monoFont,
+    },
+    grid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 10,
+    },
+    metricCard: {
+      width: '48.4%',
+      backgroundColor: theme.colors.surface,
+      borderColor: theme.colors.outlineVariant,
+      borderWidth: 1,
+      borderRadius: 14,
+      padding: 14,
+      alignItems: 'center',
+      gap: 4,
+    },
+    metricLabel: {
+      color: theme.colors.onSurfaceVariant,
+      fontSize: 11,
+      fontWeight: '700',
+      letterSpacing: 0.8,
+    },
+    metricValue: {
+      color: theme.colors.onSurface,
+      fontSize: 30,
+      fontWeight: '700',
+      fontFamily: monoFont,
+    },
+    metricUnit: {color: theme.colors.onSurfaceVariant, fontSize: 11},
+    stripCard: {
+      backgroundColor: theme.colors.surface,
+      borderColor: theme.colors.outlineVariant,
+      borderWidth: 1,
+      borderRadius: 12,
+      padding: 14,
+      gap: 8,
+    },
+    sectionLabel: {
+      color: theme.colors.onSurfaceVariant,
+      fontSize: 10,
+      fontWeight: '800',
+      letterSpacing: 0.8,
+    },
+    kvRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      flexWrap: 'wrap',
+      gap: 8,
+    },
+    kvText: {
+      color: theme.colors.onSurfaceVariant,
+      fontSize: 12,
+      fontFamily: monoFont,
+    },
+    kvVal: {color: theme.colors.onSurface, fontWeight: '700'},
+    fuelCard: {
+      backgroundColor: theme.colors.surface,
+      borderColor: theme.colors.outlineVariant,
+      borderWidth: 1,
+      borderRadius: 14,
+      padding: 16,
+      gap: 12,
+    },
+    fuelRow: {flexDirection: 'row', justifyContent: 'space-around'},
+    fuelStat: {alignItems: 'center', gap: 2},
+    fuelValue: {
+      color: theme.colors.onSurface,
+      fontSize: 22,
+      fontWeight: '700',
+      fontFamily: monoFont,
+    },
+    barTrack: {
+      width: '100%',
+      height: 10,
+      backgroundColor: theme.colors.surfaceVariant,
+      borderRadius: 5,
+      overflow: 'hidden',
+    },
+    barFill: {
+      height: '100%',
+      backgroundColor: theme.colors.primary,
+      borderRadius: 5,
+    },
+    barFillLow: {backgroundColor: theme.colors.error},
+    chipButton: {
+      backgroundColor: theme.colors.primaryContainer,
+      borderColor: theme.colors.primary,
+      borderWidth: 1,
+      borderRadius: 8,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+    },
+    chipButtonText: {
+      color: theme.colors.onPrimaryContainer,
+      fontSize: 11,
+      fontWeight: '700',
+    },
+    sectionTitle: {
+      color: theme.colors.onSurfaceVariant,
+      fontSize: 11,
+      fontWeight: '700',
+      letterSpacing: 0.8,
+      textTransform: 'uppercase',
+      marginTop: 6,
+    },
+    presetRow: {flexDirection: 'row', flexWrap: 'wrap', gap: 8},
+    presetChip: {
+      backgroundColor: theme.colors.surfaceVariant,
+      borderColor: theme.colors.outlineVariant,
+      borderWidth: 1,
+      borderRadius: 8,
+      paddingHorizontal: 12,
+      paddingVertical: 7,
+    },
+    presetChipText: {
+      color: theme.colors.onSurfaceVariant,
+      fontSize: 11,
+      fontWeight: '700',
+      fontFamily: monoFont,
+    },
+    pidRow: {
+      backgroundColor: theme.colors.surface,
+      borderColor: theme.colors.outlineVariant,
+      borderWidth: 1,
+      borderRadius: 12,
+      padding: 14,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 12,
+    },
+    pidRowFast: {
+      borderColor: theme.colors.primary,
+      backgroundColor: theme.colors.primaryContainer,
+    },
+    pidRowSlow: {
+      borderColor: theme.colors.tertiary,
+      backgroundColor: theme.colors.tertiaryContainer,
+    },
+    pidLeft: {flex: 1, gap: 2},
+    pidTitleLine: {flexDirection: 'row', alignItems: 'center', gap: 6},
+    pidCode: {
+      color: theme.colors.primary,
+      fontFamily: monoFont,
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    pidName: {
+      color: theme.colors.onSurface,
+      fontSize: 14,
+      fontWeight: '600',
+      flexShrink: 1,
+    },
+    tierChip: {
+      borderRadius: 6,
+      paddingHorizontal: 6,
+      paddingVertical: 2,
+      borderWidth: 1,
+    },
+    tierChipFast: {
+      backgroundColor: theme.colors.primaryContainer,
+      borderColor: theme.colors.primary,
+    },
+    tierChipSlow: {
+      backgroundColor: theme.colors.tertiaryContainer,
+      borderColor: theme.colors.tertiary,
+    },
+    tierChipText: {fontSize: 9, fontWeight: '800', fontFamily: monoFont},
+    pidValue: {
+      color: theme.colors.onSurface,
+      fontFamily: monoFont,
+      fontSize: 17,
+      fontWeight: '700',
+    },
+    pidMeta: {
+      color: theme.colors.onSurfaceVariant,
+      fontFamily: monoFont,
+      fontSize: 10,
+    },
+    emptyCard: {
+      backgroundColor: theme.colors.surface,
+      borderColor: theme.colors.outlineVariant,
+      borderWidth: 1,
+      borderRadius: 12,
+      padding: 16,
+    },
+    mutedText: {color: theme.colors.onSurfaceVariant, fontSize: 12},
+    rideItem: {
+      backgroundColor: theme.colors.surface,
+      borderColor: theme.colors.outlineVariant,
+      borderWidth: 1,
+      borderRadius: 12,
+      padding: 14,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+    },
+    rideItemActive: {borderColor: theme.colors.error},
+    rideName: {
+      color: theme.colors.onSurface,
+      fontSize: 13,
+      fontWeight: '700',
+    },
+    monoSmall: {
+      color: theme.colors.onSurfaceVariant,
+      fontSize: 11,
+      fontFamily: monoFont,
+    },
+    rideActions: {flexDirection: 'row', gap: 8},
+    shareChip: {
+      backgroundColor: theme.colors.primaryContainer,
+      borderColor: theme.colors.primary,
+      borderWidth: 1,
+      borderRadius: 8,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+    },
+    shareChipText: {
+      color: theme.colors.onPrimaryContainer,
+      fontSize: 11,
+      fontWeight: '700',
+    },
+    deleteChip: {
+      backgroundColor: theme.colors.errorContainer,
+      borderColor: theme.colors.error,
+      borderWidth: 1,
+      borderRadius: 8,
+      paddingHorizontal: 8,
+      paddingVertical: 6,
+    },
+    deleteChipText: {
+      color: theme.colors.onErrorContainer,
+      fontSize: 11,
+      fontWeight: '700',
+    },
+    textSuccess: {color: theme.colors.primary},
+    textWarning: {color: theme.colors.tertiary},
+    textAccent: {color: theme.colors.primary},
+    textDanger: {color: theme.colors.error},
+  });

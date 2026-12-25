@@ -6,6 +6,7 @@ import {
   Button,
   Card,
   Divider,
+  Icon,
   List,
   SegmentedButtons,
   Switch,
@@ -36,6 +37,38 @@ const AUDIO_MODE_BUTTONS: {value: VoiceAudioMode; label: string}[] = [
   {value: 'callKitHFP', label: 'CallKit'},
   {value: 'directDocked', label: 'Docked'},
 ];
+
+function shortDeviceId(deviceId: string): string {
+  return deviceId.length > 16 ? `…${deviceId.slice(-8)}` : deviceId;
+}
+
+const SectionHeader: React.FC<{
+  icon: string;
+  title: string;
+  subtitle: string;
+}> = ({icon, title, subtitle}) => {
+  const theme = useTheme();
+  return (
+    <View style={styles.sectionHeader}>
+      <View
+        style={[
+          styles.sectionIconWrap,
+          {backgroundColor: theme.colors.surfaceVariant},
+        ]}>
+        <Icon source={icon} size={20} color={theme.colors.primary} />
+      </View>
+      <View style={styles.sectionHeaderText}>
+        <Text variant="titleMedium">{title}</Text>
+        <Text
+          variant="bodySmall"
+          numberOfLines={2}
+          style={{color: theme.colors.onSurfaceVariant}}>
+          {subtitle}
+        </Text>
+      </View>
+    </View>
+  );
+};
 
 export const SetupConfigurationScreen: React.FC = observer(() => {
   const theme = useTheme();
@@ -79,14 +112,16 @@ export const SetupConfigurationScreen: React.FC = observer(() => {
       keyboardShouldPersistTaps="handled">
       {/* 1. Bike Profile */}
       <Card mode="outlined" style={styles.card}>
-        <Card.Title
-          title="Bike Profile"
-          subtitle="Name & Honda handlebar switch pairing"
-          left={props => <List.Icon {...props} icon="motorbike" />}
-        />
-        <Card.Content style={styles.cardBody}>
+        <Card.Content style={styles.cardContent}>
+          <SectionHeader
+            icon="motorbike"
+            title="Bike Profile"
+            subtitle="Name & Honda handlebar switch pairing"
+          />
+
           <TextInput
             mode="outlined"
+            dense
             label="Bike display name"
             value={bikeDraft}
             onChangeText={setBikeDraft}
@@ -120,6 +155,7 @@ export const SetupConfigurationScreen: React.FC = observer(() => {
                 <Button
                   mode="contained-tonal"
                   icon="phone-bluetooth"
+                  contentStyle={styles.buttonContent}
                   onPress={hondaBTU.requestPhoneMode}>
                   Request phone mode
                 </Button>
@@ -153,19 +189,22 @@ export const SetupConfigurationScreen: React.FC = observer(() => {
 
       {/* 2. Default OBD2 Adapter */}
       <Card mode="outlined" style={styles.card}>
-        <Card.Title
-          title="Default OBD2 Adapter"
-          subtitle={
-            telemetryStore.lastAdapter
-              ? `${telemetryStore.lastAdapter.name ?? 'Unnamed'} (${telemetryStore.lastAdapter.deviceId})`
-              : 'No default adapter saved yet'
-          }
-          left={props => <List.Icon {...props} icon="bluetooth" />}
-        />
-        <Card.Content style={styles.cardBody}>
-          <View style={styles.inlineActions}>
+        <Card.Content style={styles.cardContent}>
+          <SectionHeader
+            icon="bluetooth"
+            title="Default OBD2 Adapter"
+            subtitle={
+              telemetryStore.lastAdapter
+                ? `${telemetryStore.lastAdapter.name ?? 'Unnamed'} · ${shortDeviceId(telemetryStore.lastAdapter.deviceId)}`
+                : 'No default adapter saved yet'
+            }
+          />
+
+          <View style={styles.buttonRow}>
             <Button
               mode="contained-tonal"
+              style={styles.buttonHalf}
+              contentStyle={styles.buttonContent}
               icon={
                 telemetryStore.connectedDeviceId
                   ? 'link-off'
@@ -185,12 +224,15 @@ export const SetupConfigurationScreen: React.FC = observer(() => {
             </Button>
             <Button
               mode="outlined"
+              style={styles.buttonHalf}
+              contentStyle={styles.buttonContent}
               icon={scannerExpanded ? 'chevron-up' : 'magnify'}
               onPress={() => setScannerExpanded(prev => !prev)}>
               {scannerExpanded ? 'Hide Scanner' : 'Scan / Change'}
             </Button>
           </View>
         </Card.Content>
+
         {scannerExpanded ? (
           <View style={styles.embeddedScanner}>
             <Divider />
@@ -226,69 +268,116 @@ export const SetupConfigurationScreen: React.FC = observer(() => {
 
       {/* 3. Default AI Stack */}
       <Card mode="outlined" style={styles.card}>
-        <Card.Title
-          title="Default AI Stack"
-          subtitle="LLM, speech recognition, TTS & Ride Voice audio"
-          left={props => <List.Icon {...props} icon="brain" />}
-        />
-        <Card.Content style={styles.cardBody}>
+        <Card.Content style={styles.cardContent}>
+          <SectionHeader
+            icon="brain"
+            title="Default AI Stack"
+            subtitle="LLM, speech recognition, TTS & Ride Voice audio"
+          />
+
           <List.Section style={styles.listSection}>
             <List.Item
               title="Default LLM"
               description={modelStore.activeModel?.name ?? 'None loaded'}
-              left={props => <List.Icon {...props} icon="chip" />}
-              right={props => <List.Icon {...props} icon="chevron-right" />}
+              style={styles.listItem}
+              left={props => (
+                <List.Icon {...props} icon="chip" style={styles.listIcon} />
+              )}
+              right={props => (
+                <List.Icon
+                  {...props}
+                  icon="chevron-right"
+                  style={styles.listChevron}
+                />
+              )}
               onPress={() => navigation.navigate(ROUTES.MODELS)}
             />
             <Divider />
             <List.Item
               title="STT / Whisper Tier"
               description={asrStore.selectedTier ?? 'Default'}
-              left={props => <List.Icon {...props} icon="waveform" />}
-              right={props => <List.Icon {...props} icon="chevron-right" />}
+              style={styles.listItem}
+              left={props => (
+                <List.Icon {...props} icon="waveform" style={styles.listIcon} />
+              )}
+              right={props => (
+                <List.Icon
+                  {...props}
+                  icon="chevron-right"
+                  style={styles.listChevron}
+                />
+              )}
               onPress={() => navigation.navigate(ROUTES.SETTINGS)}
             />
             <Divider />
             <List.Item
               title="TTS Voice"
               description={ttsStore.currentVoice?.name ?? 'Not selected'}
-              left={props => <List.Icon {...props} icon="volume-high" />}
-              right={props => <List.Icon {...props} icon="chevron-right" />}
+              style={styles.listItem}
+              left={props => (
+                <List.Icon
+                  {...props}
+                  icon="volume-high"
+                  style={styles.listIcon}
+                />
+              )}
+              right={props => (
+                <List.Icon
+                  {...props}
+                  icon="chevron-right"
+                  style={styles.listChevron}
+                />
+              )}
               onPress={() => navigation.navigate(ROUTES.SETTINGS)}
             />
             <Divider />
             <List.Item
               title="Default Assistant"
               description={activePal?.name ?? 'Default chat'}
-              left={props => <List.Icon {...props} icon="account-voice" />}
-              right={props => <List.Icon {...props} icon="chevron-right" />}
+              style={styles.listItem}
+              left={props => (
+                <List.Icon
+                  {...props}
+                  icon="account-voice"
+                  style={styles.listIcon}
+                />
+              )}
+              right={props => (
+                <List.Icon
+                  {...props}
+                  icon="chevron-right"
+                  style={styles.listChevron}
+                />
+              )}
               onPress={() => navigation.navigate(ROUTES.PALS)}
             />
           </List.Section>
 
           <Divider />
 
-          <Text variant="labelLarge">Ride Voice Audio Mode</Text>
-          <SegmentedButtons
-            value={voiceModeStore.voiceAudioMode}
-            onValueChange={val => {
-              const mode = val as VoiceAudioMode;
-              voiceModeStore.setVoiceAudioMode(mode);
-              if (voiceSession.supported) {
-                voiceSession.setAudioMode(mode);
-              }
-            }}
-            buttons={AUDIO_MODE_BUTTONS}
-          />
-          <Text
-            variant="bodySmall"
-            style={{color: theme.colors.onSurfaceVariant}}>
-            {voiceModeStore.voiceAudioMode === 'callKitHFP'
-              ? 'Pocket-safe: uses CallKit + HFP even when iPhone is locked.'
-              : voiceModeStore.voiceAudioMode === 'directDocked'
-                ? 'Docked only: direct audio session for handlebar-mounted rides with A2DP TTS.'
-                : 'Automatic: uses Direct Docked when open and CallKit HFP when locked.'}
-          </Text>
+          <View style={styles.audioModeBlock}>
+            <Text variant="labelLarge">Ride Voice Audio Mode</Text>
+            <SegmentedButtons
+              value={voiceModeStore.voiceAudioMode}
+              onValueChange={val => {
+                const mode = val as VoiceAudioMode;
+                voiceModeStore.setVoiceAudioMode(mode);
+                if (voiceSession.supported) {
+                  voiceSession.setAudioMode(mode);
+                }
+              }}
+              buttons={AUDIO_MODE_BUTTONS}
+            />
+            <Text
+              variant="bodySmall"
+              style={{color: theme.colors.onSurfaceVariant}}>
+              {voiceModeStore.voiceAudioMode === 'callKitHFP'
+                ? 'Pocket-safe: uses CallKit + HFP even when iPhone is locked.'
+                : voiceModeStore.voiceAudioMode === 'directDocked'
+                  ? 'Docked only: direct audio session for handlebar-mounted rides with A2DP TTS.'
+                  : 'Automatic: uses Direct Docked when open and CallKit HFP when locked.'}
+            </Text>
+          </View>
 
           <View style={styles.row}>
             <View style={styles.rowText}>
@@ -314,7 +403,11 @@ export const SetupConfigurationScreen: React.FC = observer(() => {
           description="ELM console, Honda hex packets & voice test"
           expanded={diagnosticsExpanded}
           onPress={() => setDiagnosticsExpanded(prev => !prev)}
-          left={props => <List.Icon {...props} icon="console" />}>
+          style={styles.accordion}
+          left={props => (
+            <List.Icon {...props} icon="console" style={styles.accordionIcon} />
+          )}>
+          <Divider />
           <View style={styles.diagnosticsBody}>
             <View style={styles.diagSection}>
               <Text variant="titleSmall">Voice Test & Session</Text>
@@ -329,6 +422,7 @@ export const SetupConfigurationScreen: React.FC = observer(() => {
               <Button
                 mode="outlined"
                 icon="microphone-outline"
+                contentStyle={styles.buttonContent}
                 disabled={!hondaBTU.supported}
                 onPress={() =>
                   setVoiceHint(
@@ -397,15 +491,33 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   content: {
-    padding: 12,
-    gap: 12,
-    paddingBottom: 32,
+    padding: 16,
+    gap: 16,
+    paddingBottom: 36,
   },
   card: {
     overflow: 'hidden',
   },
-  cardBody: {
+  cardContent: {
+    paddingHorizontal: 16,
+    paddingVertical: 16,
+    gap: 14,
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: 12,
+  },
+  sectionIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sectionHeaderText: {
+    flex: 1,
+    gap: 2,
   },
   row: {
     flexDirection: 'row',
@@ -417,10 +529,16 @@ const styles = StyleSheet.create({
     flex: 1,
     gap: 2,
   },
-  inlineActions: {
+  buttonRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
+    alignItems: 'center',
+    gap: 10,
+  },
+  buttonHalf: {
+    flex: 1,
+  },
+  buttonContent: {
+    minHeight: 42,
   },
   embeddedScanner: {
     maxHeight: 480,
@@ -428,9 +546,33 @@ const styles = StyleSheet.create({
   listSection: {
     marginVertical: 0,
   },
+  listItem: {
+    paddingHorizontal: 0,
+    paddingVertical: 4,
+  },
+  listIcon: {
+    marginLeft: 0,
+    marginRight: 8,
+    alignSelf: 'center',
+  },
+  listChevron: {
+    marginRight: 0,
+    alignSelf: 'center',
+  },
+  audioModeBlock: {
+    gap: 8,
+  },
+  accordion: {
+    paddingVertical: 6,
+    paddingHorizontal: 16,
+  },
+  accordionIcon: {
+    marginLeft: 0,
+    marginRight: 8,
+  },
   diagnosticsBody: {
     paddingHorizontal: 16,
-    paddingBottom: 16,
+    paddingVertical: 16,
     gap: 14,
   },
   diagSection: {

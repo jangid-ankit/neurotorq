@@ -192,17 +192,17 @@ export function RawConsoleScreen({client}: Props): React.JSX.Element {
 }
 
 const styles = StyleSheet.create({
-  container: {flex: 1, padding: 12, gap: 10},
+  container: {flex: 1, padding: 16, gap: 12},
   emptyCard: {gap: 4},
-  inputRow: {flexDirection: 'row', alignItems: 'center', gap: 8},
+  inputRow: {flexDirection: 'row', alignItems: 'center', gap: 10},
   input: {flex: 1, fontFamily: monoFont},
-  sendContent: {minHeight: 40},
+  sendContent: {minHeight: 42},
   presetsScroll: {maxHeight: 40},
-  presetsRow: {gap: 6, alignItems: 'center'},
+  presetsRow: {gap: 8, alignItems: 'center'},
   monoText: {fontFamily: monoFont},
   logScroll: {flex: 1},
-  logContent: {gap: 8, paddingBottom: 24},
+  logContent: {gap: 10, paddingBottom: 28},
   placeholderText: {marginTop: 12},
-  logCard: {gap: 4},
+  logCard: {paddingHorizontal: 14, paddingVertical: 12, gap: 4},
   logHeader: {flexDirection: 'row', justifyContent: 'space-between'},
 });

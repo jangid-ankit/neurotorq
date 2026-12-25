@@ -90,7 +90,9 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   segmentWrap: {
-    padding: 12,
+    paddingHorizontal: 16,
+    paddingTop: 16,
+    paddingBottom: 8,
   },
   emptyConsole: {
     flex: 1,
