@@ -52,6 +52,12 @@
 		A1B2C3D40001400080000004 /* VoiceSessionModule.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40002400080000004 /* VoiceSessionModule.m */; };
 		A1B2C3D40001400080000005 /* OrientationModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40002400080000005 /* OrientationModule.swift */; };
 		A1B2C3D40001400080000006 /* OrientationModule.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40002400080000006 /* OrientationModule.m */; };
+		E0B200010000400080000001 /* ELM327Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0B200020000400080000001 /* ELM327Session.swift */; };
+		E0B200010000400080000002 /* OBD2Manager.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0B200020000400080000002 /* OBD2Manager.swift */; };
+		E0B200010000400080000003 /* OBD2Module.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0B200020000400080000003 /* OBD2Module.swift */; };
+		E0B200010000400080000004 /* OBD2Module.m in Sources */ = {isa = PBXBuildFile; fileRef = E0B200020000400080000004 /* OBD2Module.m */; };
+		E0B200010000400080000005 /* ELM327Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0B200020000400080000001 /* ELM327Session.swift */; };
+		E0B200010000400080000006 /* OBD2ManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0B200020000400080000005 /* OBD2ManagerTests.swift */; };
 		B70FB28C50CE468DAF8D023A /* JetBrainsMono-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = FF9D2CC3DF0F4073AB223CC1 /* JetBrainsMono-Regular.ttf */; };
 		C0270FB5CD74463CA3FF5284 /* Inter-ExtraBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = B033E4AC2D8E41719BF5142F /* Inter-ExtraBold.ttf */; };
 		C12BD91DEBF24C6F8A87DF6E /* JetBrainsMono-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 9FFFE5CF13C04970AB5BF8BF /* JetBrainsMono-Medium.ttf */; };
@@ -121,6 +127,11 @@
 		A1B2C3D40002400080000004 /* VoiceSessionModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = VoiceSessionModule.m; path = NeuroTorq/VoiceSessionModule.m; sourceTree = "<group>"; };
 		A1B2C3D40002400080000005 /* OrientationModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OrientationModule.swift; path = NeuroTorq/OrientationModule.swift; sourceTree = "<group>"; };
 		A1B2C3D40002400080000006 /* OrientationModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = OrientationModule.m; path = NeuroTorq/OrientationModule.m; sourceTree = "<group>"; };
+		E0B200020000400080000001 /* ELM327Session.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ELM327Session.swift; path = NeuroTorq/ELM327Session.swift; sourceTree = "<group>"; };
+		E0B200020000400080000002 /* OBD2Manager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OBD2Manager.swift; path = NeuroTorq/OBD2Manager.swift; sourceTree = "<group>"; };
+		E0B200020000400080000003 /* OBD2Module.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OBD2Module.swift; path = NeuroTorq/OBD2Module.swift; sourceTree = "<group>"; };
+		E0B200020000400080000004 /* OBD2Module.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = OBD2Module.m; path = NeuroTorq/OBD2Module.m; sourceTree = "<group>"; };
+		E0B200020000400080000005 /* OBD2ManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OBD2ManagerTests.swift; path = NeuroTorqTests/OBD2ManagerTests.swift; sourceTree = "<group>"; };
 		A8D9D0A86B69377BF32D2540 /* Pods-NeuroTorq.profiling.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-NeuroTorq.profiling.xcconfig"; path = "Target Support Files/Pods-NeuroTorq/Pods-NeuroTorq.profiling.xcconfig"; sourceTree = "<group>"; };
 		AE37F4EB27084262BAE95F85 /* Inter-Light.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Inter-Light.ttf"; path = "../src/assets/fonts/Inter-Light.ttf"; sourceTree = "<group>"; };
 		B033E4AC2D8E41719BF5142F /* Inter-ExtraBold.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Inter-ExtraBold.ttf"; path = "../src/assets/fonts/Inter-ExtraBold.ttf"; sourceTree = "<group>"; };
@@ -200,6 +211,10 @@
 				A1B2C3D40002400080000004 /* VoiceSessionModule.m */,
 				A1B2C3D40002400080000005 /* OrientationModule.swift */,
 				A1B2C3D40002400080000006 /* OrientationModule.m */,
+				E0B200020000400080000001 /* ELM327Session.swift */,
+				E0B200020000400080000002 /* OBD2Manager.swift */,
+				E0B200020000400080000003 /* OBD2Module.swift */,
+				E0B200020000400080000004 /* OBD2Module.m */,
 				A8B4FFCC2EA5731700CD3B4C /* AskPalIntent.swift */,
 				A8B4FFCD2EA5731700CD3B4C /* LlamaInferenceEngine.swift */,
 				A8B4FFCF2EA5731700CD3B4C /* OpenPalChatIntent.swift */,
@@ -236,6 +251,7 @@
 			children = (
 				B6CA3E88E37942C2F4847E70 /* LlamaMetalGateTests.swift */,
 				BFE03A9C864740C78C145BDC /* HondaBTUTests.swift */,
+				E0B200020000400080000005 /* OBD2ManagerTests.swift */,
 			);
 			name = NeuroTorqTests;
 			sourceTree = "<group>";
@@ -631,6 +647,10 @@
 				A1B2C3D40001400080000004 /* VoiceSessionModule.m in Sources */,
 				A1B2C3D40001400080000005 /* OrientationModule.swift in Sources */,
 				A1B2C3D40001400080000006 /* OrientationModule.m in Sources */,
+				E0B200010000400080000001 /* ELM327Session.swift in Sources */,
+				E0B200010000400080000002 /* OBD2Manager.swift in Sources */,
+				E0B200010000400080000003 /* OBD2Module.swift in Sources */,
+				E0B200010000400080000004 /* OBD2Module.m in Sources */,
 				A86CF0D42EA57BE100BFFCEE /* LlamaContextWrapper.mm in Sources */,
 				A8B4FFD52EA5731700CD3B4C /* PalDataProvider.swift in Sources */,
 				A8B4FFD62EA5731700CD3B4C /* NeuroTorqShortcuts.swift in Sources */,
@@ -652,6 +672,8 @@
 				96BD787DB40B41E7844BCFFF /* HondaENT.swift in Sources */,
 				3EDC514D4078B7A89BED1E2B /* LlamaMetalGateTests.swift in Sources */,
 				2CFA23776D27424F931E49B6 /* HondaBTUTests.swift in Sources */,
+				E0B200010000400080000005 /* ELM327Session.swift in Sources */,
+				E0B200010000400080000006 /* OBD2ManagerTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

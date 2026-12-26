@@ -16,6 +16,12 @@ import type {
   UartEndpoints,
 } from '../bluetooth/types';
 import {setKeepScreenAwake} from '../native/keepAwake';
+import {
+  obd2Native,
+  USE_NATIVE_OBD2,
+  type NativeObd2SampleBatch,
+  type NativeObd2State,
+} from '../native/obd2Native';
 import {Elm327Client} from '../obd/elm327Client';
 import {
   createCb350MockResponder,
@@ -138,6 +144,7 @@ export function computeErrorBackoffMs(consecutiveErrors: number): number {
  */
 class TelemetryStore {
   transport: BluetoothTransport = new BleManagerTransport();
+  useNativeObd2: boolean = USE_NATIVE_OBD2;
   isMockMode = false;
   elmClient: Elm327Client | null = null;
   readonly ringBuffer = new TelemetryRingBuffer(1500); // 5 min @ 5 Hz
@@ -217,6 +224,10 @@ class TelemetryStore {
   private visibleTelemetryScreens = new Set<string>();
   private bleStateUnsub: (() => void) | null = null;
   private disconnectUnsub: (() => void) | null = null;
+  private nativeStateUnsub: (() => void) | null = null;
+  private nativeSamplesUnsub: (() => void) | null = null;
+  private nativeConnectWaiter: ((ok: boolean) => void) | null = null;
+  private nativeConnectTimer: ReturnType<typeof setTimeout> | null = null;
   private appStateSub: {remove(): void} | null = null;
 
   constructor() {
@@ -250,6 +261,10 @@ class TelemetryStore {
       | 'visibleTelemetryScreens'
       | 'bleStateUnsub'
       | 'disconnectUnsub'
+      | 'nativeStateUnsub'
+      | 'nativeSamplesUnsub'
+      | 'nativeConnectWaiter'
+      | 'nativeConnectTimer'
       | 'appStateSub'
     >(this, {
       transport: false,
@@ -280,6 +295,10 @@ class TelemetryStore {
       visibleTelemetryScreens: false,
       bleStateUnsub: false,
       disconnectUnsub: false,
+      nativeStateUnsub: false,
+      nativeSamplesUnsub: false,
+      nativeConnectWaiter: false,
+      nativeConnectTimer: false,
       appStateSub: false,
     });
   }
@@ -342,18 +361,22 @@ class TelemetryStore {
       // Defaults remain active
     }
 
-    try {
-      await this.transport.start();
-      const state = await this.transport.checkState();
-      runInAction(() => {
-        this.bleState = state;
-      });
-      this.bindTransportListeners();
-    } catch (err) {
-      runInAction(() => {
-        this.errorMessage =
-          err instanceof Error ? err.message : 'BLE start failed';
-      });
+    if (this.useNativeObd2 && !this.isMockMode) {
+      this.bindNativeListeners();
+    } else {
+      try {
+        await this.transport.start();
+        const state = await this.transport.checkState();
+        runInAction(() => {
+          this.bleState = state;
+        });
+        this.bindTransportListeners();
+      } catch (err) {
+        runInAction(() => {
+          this.errorMessage =
+            err instanceof Error ? err.message : 'BLE start failed';
+        });
+      }
     }
 
     this.appStateSub = AppState.addEventListener('change', next => {
@@ -407,9 +430,173 @@ class TelemetryStore {
       }) ?? null;
   }
 
+  private bindNativeListeners(): void {
+    this.unbindNativeListeners();
+    this.nativeStateUnsub = obd2Native.observeState(state => {
+      this.handleNativeState(state);
+    });
+    this.nativeSamplesUnsub = obd2Native.observeSamples(batch => {
+      this.handleNativeSamples(batch);
+    });
+  }
+
+  private unbindNativeListeners(): void {
+    this.nativeStateUnsub?.();
+    this.nativeStateUnsub = null;
+    this.nativeSamplesUnsub?.();
+    this.nativeSamplesUnsub = null;
+    this.settleNativeConnect(false);
+  }
+
+  private settleNativeConnect(ok: boolean): void {
+    if (this.nativeConnectTimer !== null) {
+      clearTimeout(this.nativeConnectTimer);
+      this.nativeConnectTimer = null;
+    }
+    const waiter = this.nativeConnectWaiter;
+    this.nativeConnectWaiter = null;
+    waiter?.(ok);
+  }
+
+  private handleNativeState(state: NativeObd2State): void {
+    if (this.isMockMode) {
+      return;
+    }
+    const prevConnected = this.connectedDeviceId;
+    const prevConnecting = this.connectingDeviceId;
+
+    const nextModes: Record<number, PidPollMode> = {};
+    for (const [k, v] of Object.entries(state.pidModes ?? {})) {
+      const pid = Number(k);
+      if (Number.isFinite(pid)) {
+        nextModes[pid] = v;
+      }
+    }
+
+    const becameConnected =
+      prevConnected === null && state.connectedDeviceId !== null;
+    const becameDisconnected =
+      prevConnected !== null && state.connectedDeviceId === null;
+
+    if (becameDisconnected) {
+      this.clearConnectionState(state.statusMessage || 'Disconnected', {
+        clearError: !state.errorMessage,
+      }).catch(() => {});
+      runInAction(() => {
+        this.bleState = state.bleState;
+        this.isScanning = state.isScanning;
+        this.devices = state.devices;
+        this.errorMessage = state.errorMessage;
+      });
+      this.settleNativeConnect(false);
+      return;
+    }
+
+    runInAction(() => {
+      this.bleState = state.bleState;
+      this.isScanning = state.isScanning;
+      this.isPolling = state.isPolling;
+      this.devices = state.devices;
+      this.connectedDeviceId = state.connectedDeviceId;
+      this.connectedDeviceName = state.connectedDeviceName;
+      this.connectingDeviceId = state.connectingDeviceId;
+      this.selectedEndpoints = state.endpoints;
+      this.writeWithoutResponse = state.writeWithoutResponse;
+      this.initReport = state.initReport;
+      this.supportedPids = state.supportedPids;
+      this.pidModes = nextModes;
+      if (state.healthCheck) {
+        this.healthCheck = state.healthCheck;
+      }
+      this.statusMessage = state.statusMessage;
+      this.errorMessage = state.errorMessage;
+      this.sweepHz = state.sweepHz;
+      this.cmdRateHz = state.cmdRateHz;
+      this.avgLatencyMs = state.avgLatencyMs;
+      this.minLatencyMs = state.minLatencyMs;
+      this.maxLatencyMs = state.maxLatencyMs;
+      this.totalCommands = state.totalCommands;
+      this.totalErrors = state.totalErrors;
+      if (becameConnected) {
+        this.metrics = createInitialMetrics(state.supportedPids);
+        if (state.endpoints && state.connectedDeviceId) {
+          this.lastAdapter = {
+            deviceId: state.connectedDeviceId,
+            name: state.connectedDeviceName,
+            endpoints: state.endpoints,
+          };
+        }
+      }
+    });
+
+    if (becameConnected) {
+      if (state.endpoints && state.connectedDeviceId) {
+        saveAppState({
+          fuelTank: this.fuelTank,
+          lastAdapter: {
+            deviceId: state.connectedDeviceId,
+            name: state.connectedDeviceName,
+            endpoints: state.endpoints,
+          },
+        }).catch(() => {});
+      }
+      this.settleNativeConnect(true);
+    } else if (
+      prevConnecting !== null &&
+      state.connectingDeviceId === null &&
+      state.connectedDeviceId === null
+    ) {
+      this.settleNativeConnect(false);
+    }
+  }
+
+  private handleNativeSamples(batch: NativeObd2SampleBatch): void {
+    if (this.isMockMode || !this.connectedDeviceId) {
+      return;
+    }
+    this.sweepHz = batch.sweepHz;
+    this.cmdRateHz = batch.cmdRateHz;
+    this.avgLatencyMs = batch.avgLatencyMs;
+    this.minLatencyMs = batch.minLatencyMs;
+    this.maxLatencyMs = batch.maxLatencyMs;
+    this.totalCommands = batch.totalCommands;
+    this.totalErrors = batch.totalErrors;
+    this.writeWithoutResponse = batch.writeWithoutResponse;
+
+    for (const d of batch.decoded) {
+      this.metrics[d.pidNumber] = updateMetricSample(
+        this.metrics[d.pidNumber],
+        d.pidNumber,
+        batch.sweepMs,
+        d,
+        null,
+        batch.timestampMs,
+      );
+    }
+
+    this.ingestSweep(
+      batch.timestampMs,
+      batch.sweepMs,
+      batch.fastPids,
+      batch.slowPidPolled,
+      batch.sweepErrors,
+    );
+
+    if (
+      this.rideScreenVisible &&
+      batch.timestampMs - this.lastUiEmitMs >= UI_THROTTLE_MS
+    ) {
+      this.lastUiEmitMs = batch.timestampMs;
+      runInAction(() => {
+        this.uiTick += 1;
+      });
+    }
+  }
+
   dispose(): void {
     this.stopPolling();
     this.connectGeneration += 1;
+    this.unbindNativeListeners();
     this.bleStateUnsub?.();
     this.bleStateUnsub = null;
     this.disconnectUnsub?.();
@@ -466,6 +653,9 @@ class TelemetryStore {
 
   setPidMode(pid: number, mode: PidPollMode): void {
     this.pidModes = {...this.pidModes, [pid]: mode};
+    if (this.useNativeObd2 && !this.isMockMode) {
+      obd2Native.setPidMode(pid, mode);
+    }
   }
 
   async startScan(): Promise<void> {
@@ -489,6 +679,10 @@ class TelemetryStore {
     this.devices = [];
     this.isScanning = true;
     this.statusMessage = 'Scanning for ELM327 adapters...';
+    if (this.useNativeObd2 && !this.isMockMode) {
+      obd2Native.startScan(8);
+      return;
+    }
     try {
       await this.transport.scan(
         8,
@@ -517,6 +711,13 @@ class TelemetryStore {
   }
 
   async stopScan(): Promise<void> {
+    if (this.useNativeObd2 && !this.isMockMode) {
+      obd2Native.stopScan();
+      runInAction(() => {
+        this.isScanning = false;
+      });
+      return;
+    }
     await this.transport.stopScan().catch(() => {});
     runInAction(() => {
       this.isScanning = false;
@@ -547,6 +748,29 @@ class TelemetryStore {
     }
 
     const connectGen = ++this.connectGeneration;
+    if (this.useNativeObd2 && !this.isMockMode) {
+      this.settleNativeConnect(false);
+      runInAction(() => {
+        this.errorMessage = null;
+        this.lastDisconnectInfo = null;
+        this.connectingDeviceId = device.id;
+        this.statusMessage = `Connecting to ${device.name ?? device.id}...`;
+      });
+      const result = new Promise<boolean>(resolve => {
+        this.nativeConnectWaiter = resolve;
+        this.nativeConnectTimer = setTimeout(
+          () => {
+            if (connectGen === this.connectGeneration) {
+              obd2Native.disconnect();
+              this.settleNativeConnect(false);
+            }
+          },
+          CONNECT_TIMEOUT_MS + DISCOVER_GATT_TIMEOUT_MS + 10_000,
+        );
+      });
+      obd2Native.connect(device.id, device.name, savedEndpoints ?? null);
+      return result;
+    }
     let localClient: Elm327Client | null = null;
     const isStale = () => connectGen !== this.connectGeneration;
     const safeDisconnect = () =>
@@ -712,6 +936,16 @@ class TelemetryStore {
   async cancelConnect(): Promise<void> {
     const id = this.connectingDeviceId;
     this.connectGeneration += 1;
+    if (this.useNativeObd2 && !this.isMockMode) {
+      this.settleNativeConnect(false);
+      runInAction(() => {
+        this.connectingDeviceId = null;
+        this.errorMessage = null;
+        this.statusMessage = 'Connection cancelled';
+      });
+      obd2Native.disconnect();
+      return;
+    }
     const staleClient = this.elmClient;
     this.elmClient = null;
     runInAction(() => {
@@ -782,8 +1016,6 @@ class TelemetryStore {
   private restoreRealTransport(): void {
     this.transport.dispose?.();
     this.transport = new BleManagerTransport();
-    this.transport.start().catch(() => {});
-    this.bindTransportListeners();
     const restoreDelay = this.preMockInterCmdDelayMs;
     this.preMockInterCmdDelayMs = null;
     runInAction(() => {
@@ -792,6 +1024,12 @@ class TelemetryStore {
         this.interCmdDelayMs = restoreDelay;
       }
     });
+    if (this.useNativeObd2) {
+      this.bindNativeListeners();
+    } else {
+      this.transport.start().catch(() => {});
+      this.bindTransportListeners();
+    }
   }
 
   private async clearConnectionState(
@@ -904,6 +1142,12 @@ class TelemetryStore {
   async disconnect(): Promise<void> {
     const id = this.connectedDeviceId ?? this.connectingDeviceId;
     this.connectGeneration += 1;
+    if (this.useNativeObd2 && !this.isMockMode) {
+      this.settleNativeConnect(false);
+      obd2Native.disconnect();
+      await this.clearConnectionState('Disconnected', {clearError: true});
+      return;
+    }
     await this.clearConnectionState('Disconnected', {clearError: true});
     if (id) {
       await raceTimeout(
@@ -960,6 +1204,9 @@ class TelemetryStore {
   }
 
   startPolling(): void {
+    if (this.useNativeObd2 && !this.isMockMode) {
+      return;
+    }
     if (!this.connectedDeviceId || this.pollingLoopActive) {
       return;
     }
