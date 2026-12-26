@@ -7,7 +7,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import {Switch} from 'react-native-paper';
+import {Button, Switch} from 'react-native-paper';
 import {useTheme} from '../../hooks';
 import type {Theme} from '../../utils/types';
 import {BleAdapterState} from '../../bluetooth/types';
@@ -42,6 +42,8 @@ export interface LiveRideValues {
 interface Props {
   bleState: BleAdapterState;
   ecuConnected: boolean;
+  isConnecting: boolean;
+  connectionStatus: string;
   reconnecting: boolean;
   reconnectAttempt: number;
   reconnectCountdownSec: number | null;
@@ -96,6 +98,8 @@ function formatTimestamp(ms: number): string {
 export function RideScreen({
   bleState,
   ecuConnected,
+  isConnecting,
+  connectionStatus,
   reconnecting,
   reconnectAttempt,
   reconnectCountdownSec,
@@ -177,17 +181,31 @@ export function RideScreen({
         </View>
       ) : !ecuConnected ? (
         <View style={styles.offlineCard}>
-          <Text style={styles.offlineTitle}>Waiting for ECU link</Text>
-          <Text style={styles.offlineBody}>
-            Auto-logging starts automatically as soon as your Honda CB350RS ECU
-            connects.
+          <Text style={styles.offlineTitle}>
+            {isConnecting ? 'Connecting to ECU…' : 'Waiting for ECU link'}
           </Text>
+          <Text style={styles.offlineBody}>
+            {isConnecting
+              ? connectionStatus || 'Establishing BLE & OBD2 session…'
+              : 'Connect to your Honda CB350RS OBD2 adapter to stream telemetry, then tap Start Ride Log to record a CSV.'}
+          </Text>
+          {!isConnecting &&
+          connectionStatus &&
+          connectionStatus !== 'Ready to scan' ? (
+            <Text style={styles.monoSmall}>{connectionStatus}</Text>
+          ) : null}
           {canManualReconnect ? (
-            <Pressable style={styles.primaryButton} onPress={onReconnectNow}>
-              <Text style={styles.primaryButtonText}>
-                Reconnect Last Adapter
-              </Text>
-            </Pressable>
+            <Button
+              mode="contained"
+              icon={isConnecting ? undefined : 'bluetooth-connect'}
+              loading={isConnecting}
+              disabled={isConnecting}
+              contentStyle={styles.reconnectButtonContent}
+              style={styles.reconnectButton}
+              testID="reconnect-last-adapter-button"
+              onPress={onReconnectNow}>
+              {isConnecting ? 'Connecting…' : 'Reconnect Last Adapter'}
+            </Button>
           ) : null}
         </View>
       ) : null}
@@ -205,10 +223,10 @@ export function RideScreen({
                     : styles.recDotOff,
               ]}
             />
-            <View>
+            <View style={styles.flex1}>
               <Text style={styles.logStatusTitle}>
                 {loggingActive && !loggingPaused
-                  ? `AUTO-LOGGING · ${writeWithoutResponse ? 'W/O RESP' : 'WITH RESP'}`
+                  ? `LOGGING · ${writeWithoutResponse ? 'W/O RESP' : 'WITH RESP'}`
                   : loggingPaused
                     ? 'PAUSED'
                     : reconnecting
@@ -286,9 +304,7 @@ export function RideScreen({
 
       <View style={styles.fuelCard}>
         <View style={styles.rowBetween}>
-          <Text style={styles.sectionLabel}>
-            FUEL TANK ({fuelModelLabel})
-          </Text>
+          <Text style={styles.sectionLabel}>FUEL TANK ({fuelModelLabel})</Text>
           <Pressable style={styles.chipButton} onPress={onFullTankReset}>
             <Text style={styles.chipButtonText}>
               Full Tank ({fuelTank.capacityL.toFixed(0)}L)
@@ -567,7 +583,19 @@ const createStyles = (theme: Theme) =>
       fontWeight: '600',
     },
     awakeHint: {color: theme.colors.onSurfaceVariant, fontSize: 11},
-    logStatusLeft: {flexDirection: 'row', alignItems: 'center', gap: 10},
+    logStatusLeft: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+    },
+    reconnectButton: {
+      borderRadius: 12,
+      marginTop: 4,
+    },
+    reconnectButtonContent: {
+      minHeight: 44,
+    },
     recDot: {width: 10, height: 10, borderRadius: 5},
     recDotOn: {backgroundColor: theme.colors.error},
     recDotWarn: {backgroundColor: theme.colors.tertiary},

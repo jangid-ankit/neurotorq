@@ -89,6 +89,24 @@ const CSV_FLUSH_THRESHOLD = 15; // ~3 s @ 5 Hz
 const CSV_FLUSH_INTERVAL_MS = 3000;
 const DB_BUCKET_INTERVAL_MS = 60_000; // 1-min rollup into WatermelonDB
 const UI_THROTTLE_MS = 200; // Max 5 Hz only when Ride tab is active
+const ERROR_BACKOFF_BASE_MS = 250; // 250 -> 500 -> 1000 -> 2000 ms
+const ERROR_BACKOFF_MAX_MS = 2000;
+export const MAX_CONSECUTIVE_POLL_ERRORS = 4;
+
+/**
+ * Exponential backoff delay for consecutive failed OBD2 sweeps so a failing
+ * BLE write/read never spins the polling loop tightly.
+ */
+export function computeErrorBackoffMs(consecutiveErrors: number): number {
+  if (consecutiveErrors <= 0) {
+    return 0;
+  }
+  const exponent = Math.min(consecutiveErrors - 1, 3);
+  return Math.min(
+    ERROR_BACKOFF_MAX_MS,
+    ERROR_BACKOFF_BASE_MS * Math.pow(2, exponent),
+  );
+}
 
 /**
  * Headless singleton owning BLE polling, fuel integration, ring-buffer
@@ -150,6 +168,7 @@ class TelemetryStore {
   private initialized = false;
   private pollingLoopActive = false;
   private pollGeneration = 0;
+  private clearingConnection = false;
   private csvBuffer: RideCsvRow[] = [];
   private lastFlushMs = 0;
   private lastUiEmitMs = 0;
@@ -183,6 +202,7 @@ class TelemetryStore {
       | 'ringBuffer'
       | 'pollingLoopActive'
       | 'pollGeneration'
+      | 'clearingConnection'
       | 'csvBuffer'
       | 'lastFlushMs'
       | 'lastUiEmitMs'
@@ -211,6 +231,7 @@ class TelemetryStore {
       ringBuffer: false,
       pollingLoopActive: false,
       pollGeneration: false,
+      clearingConnection: false,
       csvBuffer: false,
       lastFlushMs: false,
       lastUiEmitMs: false,
@@ -574,27 +595,35 @@ class TelemetryStore {
   }
 
   private async clearConnectionState(reason: string): Promise<void> {
-    this.stopPolling();
-    if (this.isRecording) {
-      await this.stopRideRecording();
+    if (this.clearingConnection) {
+      return;
     }
-    if (this.elmClient) {
-      await this.elmClient.detach().catch(() => {});
-      this.elmClient = null;
+    this.clearingConnection = true;
+    try {
+      this.stopPolling();
+      if (this.isRecording) {
+        await this.stopRideRecording();
+      }
+      if (this.elmClient) {
+        await this.elmClient.detach().catch(() => {});
+        this.elmClient = null;
+      }
+      runInAction(() => {
+        this.connectedDeviceId = null;
+        this.connectedDeviceName = null;
+        this.gattProfile = null;
+        this.selectedEndpoints = null;
+        this.initReport = null;
+        this.sweepHz = 0;
+        this.cmdRateHz = 0;
+        this.statusMessage = reason;
+      });
+      this.lastSampleAtMs = 0;
+      this.lastSpeedKmh = null;
+      this.lastFuelRateLh = null;
+    } finally {
+      this.clearingConnection = false;
     }
-    runInAction(() => {
-      this.connectedDeviceId = null;
-      this.connectedDeviceName = null;
-      this.gattProfile = null;
-      this.selectedEndpoints = null;
-      this.initReport = null;
-      this.sweepHz = 0;
-      this.cmdRateHz = 0;
-      this.statusMessage = reason;
-    });
-    this.lastSampleAtMs = 0;
-    this.lastSpeedKmh = null;
-    this.lastFuelRateLh = null;
   }
 
   async disconnect(): Promise<void> {
@@ -735,6 +764,8 @@ class TelemetryStore {
   }
 
   private async runPollLoop(gen: number): Promise<void> {
+    let consecutiveErrors = 0;
+
     while (
       this.pollingLoopActive &&
       this.pollGeneration === gen &&
@@ -754,22 +785,36 @@ class TelemetryStore {
       const sweepStart = Date.now();
       const chunks = chunkPids(fastPids);
       let sweepErrors = 0;
+      let sawDisconnectError = false;
+      let lastErrorCode: string | null = null;
       const decodedMap: Record<number, DecodedPidValue> = {};
 
       for (const chunk of chunks) {
-        if (!this.pollingLoopActive || this.pollGeneration !== gen) {
+        if (
+          !this.pollingLoopActive ||
+          this.pollGeneration !== gen ||
+          sawDisconnectError
+        ) {
           break;
         }
         const canBatch = chunk.length > 1 && chunk.every(hasKnownByteCount);
         const t0 = Date.now();
         try {
           if (!this.elmClient) {
+            sawDisconnectError = true;
+            lastErrorCode = 'DISCONNECTED';
             break;
           }
           if (canBatch) {
             const res = await this.elmClient.queryMultiPids(chunk);
             const dt = Date.now() - t0;
             this.recordCommandStats(dt, res.rawResult.error ? 1 : 0);
+            if (res.rawResult.error === 'DISCONNECTED') {
+              sweepErrors += 1;
+              sawDisconnectError = true;
+              lastErrorCode = 'DISCONNECTED';
+              break;
+            }
             if (res.decodedList) {
               for (const d of res.decodedList) {
                 decodedMap[d.pidNumber] = d;
@@ -784,12 +829,26 @@ class TelemetryStore {
               }
             } else {
               sweepErrors += 1;
+              lastErrorCode = res.rawResult.error ?? 'INVALID_RESPONSE';
             }
           } else {
             for (const pid of chunk) {
+              if (
+                !this.pollingLoopActive ||
+                this.pollGeneration !== gen ||
+                sawDisconnectError
+              ) {
+                break;
+              }
               const res = await this.elmClient.queryPidNumber(pid);
               const dt = Date.now() - t0;
               this.recordCommandStats(dt, res.rawResult.error ? 1 : 0);
+              if (res.rawResult.error === 'DISCONNECTED') {
+                sweepErrors += 1;
+                sawDisconnectError = true;
+                lastErrorCode = 'DISCONNECTED';
+                break;
+              }
               this.metrics[pid] = updateMetricSample(
                 this.metrics[pid],
                 pid,
@@ -802,19 +861,67 @@ class TelemetryStore {
                 decodedMap[pid] = res.decoded;
               } else {
                 sweepErrors += 1;
+                lastErrorCode = res.rawResult.error ?? 'INVALID_RESPONSE';
               }
             }
           }
-        } catch {
+        } catch (err) {
           sweepErrors += 1;
+          lastErrorCode = err instanceof Error ? err.message : 'ADAPTER_ERROR';
           this.recordCommandStats(Date.now() - t0, 1);
         }
-        if (this.interCmdDelayMs > 0) {
+        if (this.interCmdDelayMs > 0 && !sawDisconnectError) {
           await new Promise(r => setTimeout(r, this.interCmdDelayMs));
         }
       }
 
-      // Interleave at most one overdue slow-tier PID
+      if (!this.pollingLoopActive || this.pollGeneration !== gen) {
+        break;
+      }
+
+      // Immediately exit and trigger disconnect handling on a hard BLE drop.
+      if (sawDisconnectError) {
+        const id = this.connectedDeviceId;
+        runInAction(() => {
+          this.errorMessage = 'BLE link lost (DISCONNECTED)';
+        });
+        await this.clearConnectionState('Disconnected');
+        if (id) {
+          await this.transport.disconnect(id).catch(() => {});
+        }
+        break;
+      }
+
+      const hasFreshData = Object.keys(decodedMap).length > 0;
+
+      // On a completely failed sweep: do NOT log frozen/stale telemetry rows,
+      // apply exponential backoff, and disconnect after N consecutive errors.
+      if (!hasFreshData && sweepErrors > 0) {
+        consecutiveErrors += 1;
+        runInAction(() => {
+          if (this.activeRide) {
+            this.activeRide.errorCount += sweepErrors;
+          }
+          this.errorMessage = `OBD2 read error (${lastErrorCode ?? 'unknown'}) ${consecutiveErrors}/${MAX_CONSECUTIVE_POLL_ERRORS}`;
+        });
+
+        if (consecutiveErrors >= MAX_CONSECUTIVE_POLL_ERRORS) {
+          const id = this.connectedDeviceId;
+          await this.clearConnectionState(
+            `Link lost (${lastErrorCode ?? 'read errors'})`,
+          );
+          if (id) {
+            await this.transport.disconnect(id).catch(() => {});
+          }
+          break;
+        }
+
+        const backoffMs = computeErrorBackoffMs(consecutiveErrors);
+        await new Promise(r => setTimeout(r, backoffMs));
+        continue;
+      }
+
+      // Interleave at most one overdue slow-tier PID only on healthy sweeps
       let slowPidPolled = '';
       const dueSlow = pickNextSlowPid(
         slowPids,
@@ -823,6 +930,7 @@ class TelemetryStore {
       );
       if (
         dueSlow !== null &&
+        sweepErrors === 0 &&
         this.pollingLoopActive &&
         this.pollGeneration === gen &&
         this.elmClient
@@ -832,6 +940,14 @@ class TelemetryStore {
           const res = await this.elmClient.queryPidNumber(dueSlow);
           const dt = Date.now() - t0;
           this.recordCommandStats(dt, res.rawResult.error ? 1 : 0);
+          if (res.rawResult.error === 'DISCONNECTED') {
+            const id = this.connectedDeviceId;
+            await this.clearConnectionState('Disconnected');
+            if (id) {
+              await this.transport.disconnect(id).catch(() => {});
+            }
+            break;
+          }
           this.lastSlowPolledAt[dueSlow] = Date.now();
           slowPidPolled = formatPidHex(dueSlow);
           this.metrics[dueSlow] = updateMetricSample(
@@ -853,6 +969,8 @@ class TelemetryStore {
       if (!this.pollingLoopActive || this.pollGeneration !== gen) {
         break;
       }
+
+      consecutiveErrors = 0;
 
       const now = Date.now();
       const sweepMs = now - sweepStart;
