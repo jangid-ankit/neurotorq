@@ -66,6 +66,8 @@ final class HondaBTUManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
   private var writes: [(Channel, Data)] = []
   private var timeout: DispatchWorkItem?
   private var release: DispatchWorkItem?
+  private var reconnectWork: DispatchWorkItem?
+  private var lastDisconnectAt: TimeInterval = 0
   private var ent = HondaENT()
   private var trace = HondaButtonTrace()
   private var allowTap: Bool { defaults.object(forKey: "honda.allowTap") as? Bool ?? true }
@@ -102,6 +104,7 @@ final class HondaBTUManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
   func setAllowTap(_ value: Bool) {
     // Do not reinterpret a pending press when the rider changes the setting.
     release?.cancel()
+    release = nil
     _ = ent.release()
     defaults.set(value, forKey: "honda.allowTap")
     update()
@@ -109,19 +112,26 @@ final class HondaBTUManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
 
   func setEnabled(_ value: Bool) {
     guard enabled != value else { return }
-    enabled = value
-    pairingAllowed = value
-    defaults.set(value, forKey: "honda.enabled")
     if value {
+      enabled = true
+      pairingAllowed = true
+      defaults.set(true, forKey: "honda.enabled")
       start()
     } else {
-      // Keep the peripheral identity and Keychain binding across retries.
-      central?.stopScan()
-      if let bike { central?.cancelPeripheralConnection(bike) }
-      bike = nil
-      reset()
+      stopConnection()
       update("Off")
     }
+  }
+
+  private func stopConnection() {
+    enabled = false
+    pairingAllowed = false
+    defaults.set(false, forKey: "honda.enabled")
+    // Keep the peripheral identity and Keychain binding across retries.
+    central?.stopScan()
+    if let bike { central?.cancelPeripheralConnection(bike) }
+    bike = nil
+    reset()
   }
 
   private func start() {
@@ -230,13 +240,30 @@ final class HondaBTUManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
     _ central: CBCentralManager, didDisconnectPeripheral p: CBPeripheral, error: Error?
   ) {
     guard p === bike else { return }
-    // Keep ignition-cycle reconnect after a working session. A disconnect
-    // during setup must not cause a tight connect/authenticate/write loop.
+    // Keep ignition-cycle reconnect after a working session or mode request.
+    // A disconnect during initial auth/setup must not cause a tight retry loop.
     switch phase {
-    case .ready, .assigned:
+    case .ready, .assigned, .requestingMode:
+      let now = ProcessInfo.processInfo.systemUptime
+      let rapidDrop = now - lastDisconnectAt < 5.0
+      lastDisconnectAt = now
       reset()
       bike = nil
-      if enabled && central.state == .poweredOn { connect(p) }
+      guard enabled && central.state == .poweredOn else { return }
+      if rapidDrop {
+        update("Disconnected · reconnecting")
+        let work = DispatchWorkItem { [weak self] in
+          guard let self, self.enabled, let central = self.central,
+                central.state == .poweredOn, self.bike == nil
+          else { return }
+          self.reconnectWork = nil
+          self.connect(p)
+        }
+        reconnectWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5, execute: work)
+      } else {
+        connect(p)
+      }
     default:
       fail(error?.localizedDescription ?? "Disconnected during setup. Toggle the switch to retry.")
     }
@@ -244,7 +271,11 @@ final class HondaBTUManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
 
   private func reset() {
     timeout?.cancel()
+    timeout = nil
     release?.cancel()
+    release = nil
+    reconnectWork?.cancel()
+    reconnectWork = nil
     _ = ent.release()
     phase = .idle
     channels.removeAll()
@@ -262,7 +293,7 @@ final class HondaBTUManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
 
   private func fail(_ message: String) {
     let stage = state
-    setEnabled(false)
+    stopConnection()
     update("\(stage) · \(message)")
   }
 
@@ -375,6 +406,7 @@ final class HondaBTUManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
   func requestPhoneMode() {
     guard canRequestMode, let bike, bike.state == .connected,
           UIApplication.shared.applicationState == .active else { return }
+    timeout?.cancel()
     phase = .requestingMode
     update("Requesting phone mode")
     writes.append((.mode, Data([10, 2])))
@@ -430,7 +462,12 @@ final class HondaBTUManager: NSObject, CBCentralManagerDelegate, CBPeripheralDel
       default: return
       }
       if bytes == Data([10]) {
+        // Clear any in-flight tap press so a ghost ENT short cannot fire 0.5s later.
+        release?.cancel()
+        release = nil
+        _ = ent.release()
         waitForMode("Connected · bike mode")
+        return
       } else if bytes == Data([9]) || bytes == Data([4]) {
         // A real Select notification proves the BTU already forwards ENT.
         timeout?.cancel()

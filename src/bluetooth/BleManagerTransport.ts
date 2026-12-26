@@ -4,6 +4,7 @@ import {
   BleAdapterState,
   BluetoothTransport,
   CharacteristicInfo,
+  DisconnectInfo,
   DiscoveredDevice,
   GattProfile,
 } from './types';
@@ -181,16 +182,36 @@ export class BleManagerTransport implements BluetoothTransport {
     }
   }
 
-  onDisconnect(handler: (deviceId: string) => void): () => void {
-    const sub = BleManager.onDisconnectPeripheral(({peripheral}) => {
+  onDisconnect(
+    handler: (deviceId: string, info?: DisconnectInfo) => void,
+  ): () => void {
+    const sub = BleManager.onDisconnectPeripheral(event => {
+      const {peripheral, domain, code, description} = event as {
+        peripheral: string;
+        domain?: string;
+        code?: number;
+        description?: string;
+      };
       for (const key of this.notifyHandlers.keys()) {
         if (key.startsWith(`${peripheral}|`)) {
           this.notifyHandlers.delete(key);
         }
       }
-      handler(peripheral);
+      const info: DisconnectInfo | undefined =
+        domain !== undefined || code !== undefined || description !== undefined
+          ? {domain, code, description}
+          : undefined;
+      handler(peripheral, info);
     });
     return () => sub.remove();
+  }
+
+  dispose(): void {
+    this.clearScanSubscriptions();
+    this.valueUpdateSub?.remove();
+    this.valueUpdateSub = null;
+    this.notifyHandlers.clear();
+    this.started = false;
   }
 
   private ensureValueListener(): void {

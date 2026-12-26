@@ -1,9 +1,5 @@
-import { BluetoothTransport, UartEndpoints } from '../bluetooth/types';
-import {
-  cleanElmResponse,
-  ElmFrameBuffer,
-  encodeCommandBytes,
-} from './framing';
+import {BluetoothTransport, UartEndpoints} from '../bluetooth/types';
+import {cleanElmResponse, ElmFrameBuffer, encodeCommandBytes} from './framing';
 import {
   decodePidNumber,
   formatMultiPidHex,
@@ -43,21 +39,40 @@ interface PendingCommand {
 const DEFAULT_TIMEOUT_MS = 2500;
 const RESET_TIMEOUT_MS = 3500;
 const ECU_PROBE_TIMEOUT_MS = 6000;
+const STOP_NOTIFICATIONS_TIMEOUT_MS = 1500;
 const DEFAULT_INTER_COMMAND_DELAY_MS = 60;
 const BITMAP_OFFSETS = [0x00, 0x20, 0x40, 0x60];
+
+function raceTimeout<T>(
+  promise: Promise<T>,
+  ms: number,
+  label: string,
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`${label} timed out after ${ms}ms`));
+    }, ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+    }
+  });
+}
 
 const INIT_SEQUENCE: Array<{
   command: string;
   optional: boolean;
   timeoutMs: number;
 }> = [
-  { command: 'ATZ', optional: false, timeoutMs: RESET_TIMEOUT_MS },
-  { command: 'ATE0', optional: false, timeoutMs: DEFAULT_TIMEOUT_MS },
-  { command: 'ATL0', optional: false, timeoutMs: DEFAULT_TIMEOUT_MS },
-  { command: 'ATS0', optional: true, timeoutMs: DEFAULT_TIMEOUT_MS },
-  { command: 'ATH0', optional: true, timeoutMs: DEFAULT_TIMEOUT_MS },
-  { command: 'ATSP0', optional: false, timeoutMs: DEFAULT_TIMEOUT_MS },
-  { command: 'ATAT2', optional: true, timeoutMs: DEFAULT_TIMEOUT_MS },
+  {command: 'ATZ', optional: false, timeoutMs: RESET_TIMEOUT_MS},
+  {command: 'ATE0', optional: false, timeoutMs: DEFAULT_TIMEOUT_MS},
+  {command: 'ATL0', optional: false, timeoutMs: DEFAULT_TIMEOUT_MS},
+  {command: 'ATS0', optional: true, timeoutMs: DEFAULT_TIMEOUT_MS},
+  {command: 'ATH0', optional: true, timeoutMs: DEFAULT_TIMEOUT_MS},
+  {command: 'ATSP0', optional: false, timeoutMs: DEFAULT_TIMEOUT_MS},
+  {command: 'ATAT2', optional: true, timeoutMs: DEFAULT_TIMEOUT_MS},
 ];
 
 function delay(ms: number): Promise<void> {
@@ -106,13 +121,20 @@ export class Elm327Client {
       }
     });
 
-    await this.transport.startNotifications(
-      this.config.deviceId,
-      this.config.endpoints.rx.serviceUUID,
-      this.config.endpoints.rx.characteristicUUID,
-      bytes => this.onBytesReceived(bytes),
-    );
-    this.attached = true;
+    try {
+      await this.transport.startNotifications(
+        this.config.deviceId,
+        this.config.endpoints.rx.serviceUUID,
+        this.config.endpoints.rx.characteristicUUID,
+        bytes => this.onBytesReceived(bytes),
+      );
+      this.attached = true;
+    } catch (err) {
+      this.removeDisconnectListener?.();
+      this.removeDisconnectListener = null;
+      this.disconnected = true;
+      throw err;
+    }
   }
 
   async detach(): Promise<void> {
@@ -123,13 +145,17 @@ export class Elm327Client {
     if (this.attached) {
       this.attached = false;
       try {
-        await this.transport.stopNotifications(
-          this.config.deviceId,
-          this.config.endpoints.rx.serviceUUID,
-          this.config.endpoints.rx.characteristicUUID,
+        await raceTimeout(
+          this.transport.stopNotifications(
+            this.config.deviceId,
+            this.config.endpoints.rx.serviceUUID,
+            this.config.endpoints.rx.characteristicUUID,
+          ),
+          STOP_NOTIFICATIONS_TIMEOUT_MS,
+          'stopNotifications',
         );
       } catch {
-        // Ignore errors when detaching an already-disconnected link.
+        // Ignore errors or timeouts when detaching a dying/disconnected link.
       }
     }
   }
@@ -155,7 +181,8 @@ export class Elm327Client {
     for (const step of INIT_SEQUENCE) {
       const res = await this.sendRaw(step.command, step.timeoutMs);
       const ok =
-        res.error === null || (step.command === 'ATZ' && res.cleaned.length > 0);
+        res.error === null ||
+        (step.command === 'ATZ' && res.cleaned.length > 0);
 
       if (step.command === 'ATZ' && res.cleaned.length > 0) {
         adapterVersion = res.cleaned;
@@ -264,31 +291,31 @@ export class Elm327Client {
   async queryPid(
     pidKey: PidKey,
     timeoutMs: number = this.defaultTimeoutMs,
-  ): Promise<{ reading: PidReading | null; rawResult: RawCommandResult }> {
+  ): Promise<{reading: PidReading | null; rawResult: RawCommandResult}> {
     const def = MODE01_PIDS[pidKey];
     const rawResult = await this.sendRaw(def.command, timeoutMs);
     if (rawResult.error !== null) {
-      return { reading: null, rawResult };
+      return {reading: null, rawResult};
     }
     const reading = parseMode01Pid(
       pidKey,
       rawResult.cleaned,
       rawResult.timestampMs,
     );
-    return { reading, rawResult };
+    return {reading, rawResult};
   }
 
   async queryPidNumber(
     pidNumber: number,
     timeoutMs: number = this.defaultTimeoutMs,
-  ): Promise<{ decoded: DecodedPidValue | null; rawResult: RawCommandResult }> {
+  ): Promise<{decoded: DecodedPidValue | null; rawResult: RawCommandResult}> {
     const cmd = formatPidHex(pidNumber);
     const rawResult = await this.sendRaw(cmd, timeoutMs);
     if (rawResult.error !== null) {
-      return { decoded: null, rawResult };
+      return {decoded: null, rawResult};
     }
     const decoded = decodePidNumber(pidNumber, rawResult.cleaned);
-    return { decoded, rawResult };
+    return {decoded, rawResult};
   }
 
   /**
@@ -305,13 +332,13 @@ export class Elm327Client {
     const cmd = formatMultiPidHex(pidNumbers);
     const rawResult = await this.sendRaw(cmd, timeoutMs);
     if (rawResult.error !== null) {
-      return { decodedList: null, rawResult };
+      return {decodedList: null, rawResult};
     }
     const decodedList = parseMultiPidMode01Response(
       pidNumbers,
       rawResult.lines.join('\n'),
     );
-    return { decodedList, rawResult };
+    return {decodedList, rawResult};
   }
 
   private async executeSingle(
@@ -333,7 +360,7 @@ export class Elm327Client {
           this.frameBuffer.clear();
           this.activeCommand = null;
           const elapsedMs = Date.now() - startTime;
-          const { cleaned, lines } = cleanElmResponse(partial, command);
+          const {cleaned, lines} = cleanElmResponse(partial, command);
           resolve({
             command,
             raw: partial,
@@ -369,7 +396,10 @@ export class Elm327Client {
           this.config.endpoints.writeWithoutResponse,
         )
         .catch(() => {
-          if (this.activeCommand && this.activeCommand.startTime === startTime) {
+          if (
+            this.activeCommand &&
+            this.activeCommand.startTime === startTime
+          ) {
             clearTimeout(this.activeCommand.timer);
             const active = this.activeCommand;
             this.activeCommand = null;
@@ -404,7 +434,7 @@ export class Elm327Client {
     this.activeCommand = null;
     clearTimeout(active.timer);
 
-    const { cleaned, lines, error } = cleanElmResponse(frame, active.command);
+    const {cleaned, lines, error} = cleanElmResponse(frame, active.command);
     active.resolve({
       command: active.command,
       raw: frame,

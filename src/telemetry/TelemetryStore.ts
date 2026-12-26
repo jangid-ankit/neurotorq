@@ -10,6 +10,7 @@ import {
 import type {
   BleAdapterState,
   BluetoothTransport,
+  DisconnectInfo,
   DiscoveredDevice,
   GattProfile,
   UartEndpoints,
@@ -92,6 +93,28 @@ const UI_THROTTLE_MS = 200; // Max 5 Hz only when Ride tab is active
 const ERROR_BACKOFF_BASE_MS = 250; // 250 -> 500 -> 1000 -> 2000 ms
 const ERROR_BACKOFF_MAX_MS = 2000;
 export const MAX_CONSECUTIVE_POLL_ERRORS = 4;
+export const CONNECT_TIMEOUT_MS = 12_000;
+export const DISCOVER_GATT_TIMEOUT_MS = 8_000;
+export const DETACH_TIMEOUT_MS = 2_000;
+export const DISCONNECT_TIMEOUT_MS = 2_000;
+
+function raceTimeout<T>(
+  promise: Promise<T>,
+  ms: number,
+  label: string,
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new Error(`${label} timed out after ${ms}ms`));
+    }, ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => {
+    if (timer !== undefined) {
+      clearTimeout(timer);
+    }
+  });
+}
 
 /**
  * Exponential backoff delay for consecutive failed OBD2 sweeps so a failing
@@ -131,6 +154,7 @@ class TelemetryStore {
   initReport: ElmInitReport | null = null;
   statusMessage = 'Ready to scan';
   errorMessage: string | null = null;
+  lastDisconnectInfo: DisconnectInfo | null = null;
 
   supportedPids: number[] = [];
   pidModes: Record<number, PidPollMode> = {};
@@ -168,6 +192,7 @@ class TelemetryStore {
   private initialized = false;
   private pollingLoopActive = false;
   private pollGeneration = 0;
+  private connectGeneration = 0;
   private clearingConnection = false;
   private csvBuffer: RideCsvRow[] = [];
   private lastFlushMs = 0;
@@ -202,6 +227,7 @@ class TelemetryStore {
       | 'ringBuffer'
       | 'pollingLoopActive'
       | 'pollGeneration'
+      | 'connectGeneration'
       | 'clearingConnection'
       | 'csvBuffer'
       | 'lastFlushMs'
@@ -231,6 +257,7 @@ class TelemetryStore {
       ringBuffer: false,
       pollingLoopActive: false,
       pollGeneration: false,
+      connectGeneration: false,
       clearingConnection: false,
       csvBuffer: false,
       lastFlushMs: false,
@@ -321,26 +348,7 @@ class TelemetryStore {
       runInAction(() => {
         this.bleState = state;
       });
-      this.bleStateUnsub = this.transport.onStateChange(next => {
-        runInAction(() => {
-          this.bleState = next;
-        });
-        if (
-          !this.isMockMode &&
-          (next === 'off' ||
-            next === 'unauthorized' ||
-            next === 'unsupported') &&
-          (this.connectedDeviceId || this.pollingLoopActive || this.elmClient)
-        ) {
-          this.clearConnectionState('Bluetooth turned off').catch(() => {});
-        }
-      });
-      this.disconnectUnsub =
-        this.transport.onDisconnect?.(deviceId => {
-          if (!this.isMockMode && this.connectedDeviceId === deviceId) {
-            this.clearConnectionState('Disconnected').catch(() => {});
-          }
-        }) ?? null;
+      this.bindTransportListeners();
     } catch (err) {
       runInAction(() => {
         this.errorMessage =
@@ -357,10 +365,58 @@ class TelemetryStore {
     });
   }
 
+  private bindTransportListeners(): void {
+    this.bleStateUnsub?.();
+    this.bleStateUnsub = null;
+    this.disconnectUnsub?.();
+    this.disconnectUnsub = null;
+
+    this.bleStateUnsub = this.transport.onStateChange(next => {
+      runInAction(() => {
+        this.bleState = next;
+      });
+      if (
+        !this.isMockMode &&
+        (next === 'off' || next === 'unauthorized' || next === 'unsupported') &&
+        (this.connectedDeviceId ||
+          this.connectingDeviceId ||
+          this.pollingLoopActive ||
+          this.elmClient)
+      ) {
+        this.connectGeneration += 1;
+        this.clearConnectionState('Bluetooth turned off').catch(() => {});
+      }
+    });
+    this.disconnectUnsub =
+      this.transport.onDisconnect?.((deviceId, info) => {
+        if (this.isMockMode) {
+          return;
+        }
+        const matchesActive = this.connectedDeviceId === deviceId;
+        const matchesConnecting = this.connectingDeviceId === deviceId;
+        if (!matchesActive && !matchesConnecting) {
+          return;
+        }
+        if (matchesConnecting) {
+          this.connectGeneration += 1;
+        }
+        runInAction(() => {
+          this.lastDisconnectInfo = info ?? null;
+        });
+        this.clearConnectionState('Disconnected').catch(() => {});
+      }) ?? null;
+  }
+
   dispose(): void {
     this.stopPolling();
+    this.connectGeneration += 1;
     this.bleStateUnsub?.();
+    this.bleStateUnsub = null;
+    this.disconnectUnsub?.();
+    this.disconnectUnsub = null;
+    this.transport.dispose?.();
     this.appStateSub?.remove();
+    this.appStateSub = null;
     this.initialized = false;
   }
 
@@ -413,6 +469,22 @@ class TelemetryStore {
   }
 
   async startScan(): Promise<void> {
+    if (
+      !this.isMockMode &&
+      (this.bleState === 'off' ||
+        this.bleState === 'unauthorized' ||
+        this.bleState === 'unsupported')
+    ) {
+      runInAction(() => {
+        this.isScanning = false;
+        this.errorMessage =
+          this.bleState === 'unauthorized'
+            ? 'Bluetooth permission denied'
+            : 'Bluetooth is unavailable';
+        this.statusMessage = this.errorMessage;
+      });
+      return;
+    }
     this.errorMessage = null;
     this.devices = [];
     this.isScanning = true;
@@ -455,19 +527,81 @@ class TelemetryStore {
     device: DiscoveredDevice,
     savedEndpoints?: UartEndpoints,
   ): Promise<boolean> {
+    if (this.connectingDeviceId !== null) {
+      return false;
+    }
+    if (
+      !this.isMockMode &&
+      (this.bleState === 'off' ||
+        this.bleState === 'unauthorized' ||
+        this.bleState === 'unsupported')
+    ) {
+      runInAction(() => {
+        this.errorMessage =
+          this.bleState === 'unauthorized'
+            ? 'Bluetooth permission denied'
+            : 'Bluetooth is unavailable';
+        this.statusMessage = this.errorMessage;
+      });
+      return false;
+    }
+
+    const connectGen = ++this.connectGeneration;
+    let localClient: Elm327Client | null = null;
+    const isStale = () => connectGen !== this.connectGeneration;
+    const safeDisconnect = () =>
+      raceTimeout(
+        this.transport.disconnect(device.id),
+        DISCONNECT_TIMEOUT_MS,
+        'disconnect',
+      ).catch(() => {});
+
     // Tear down any stale polling loop or half-open ELM client before reconnecting.
     this.stopPolling();
     if (this.elmClient) {
-      await this.elmClient.detach().catch(() => {});
+      const staleClient = this.elmClient;
       this.elmClient = null;
+      await raceTimeout(
+        staleClient.detach(),
+        DETACH_TIMEOUT_MS,
+        'detach',
+      ).catch(() => {});
     }
-    this.errorMessage = null;
-    this.connectingDeviceId = device.id;
-    this.statusMessage = `Connecting to ${device.name ?? device.id}...`;
+    if (isStale()) {
+      return false;
+    }
+
+    runInAction(() => {
+      this.errorMessage = null;
+      this.lastDisconnectInfo = null;
+      this.connectingDeviceId = device.id;
+      this.statusMessage = `Connecting to ${device.name ?? device.id}...`;
+    });
+
     try {
       await this.stopScan();
-      await this.transport.connect(device.id);
-      const profile = await this.transport.discoverGatt(device.id);
+      if (isStale()) {
+        await safeDisconnect();
+        return false;
+      }
+      await raceTimeout(
+        this.transport.connect(device.id),
+        CONNECT_TIMEOUT_MS,
+        'connect',
+      );
+      if (isStale()) {
+        await safeDisconnect();
+        return false;
+      }
+      const profile = await raceTimeout(
+        this.transport.discoverGatt(device.id),
+        DISCOVER_GATT_TIMEOUT_MS,
+        'discoverGatt',
+      );
+      if (isStale()) {
+        await safeDisconnect();
+        return false;
+      }
       const endpoints = savedEndpoints ?? selectObdUartEndpoints(profile);
       if (!endpoints) {
         throw new Error('Could not detect UART RX/TX characteristics');
@@ -478,8 +612,23 @@ class TelemetryStore {
         endpoints: {...endpoints, writeWithoutResponse: writeNoResp},
         interCommandDelayMs: this.interCmdDelayMs,
       });
+      localClient = client;
       await client.attach();
+      if (isStale()) {
+        await raceTimeout(client.detach(), DETACH_TIMEOUT_MS, 'detach').catch(
+          () => {},
+        );
+        await safeDisconnect();
+        return false;
+      }
       const initReport = await client.initialize();
+      if (isStale()) {
+        await raceTimeout(client.detach(), DETACH_TIMEOUT_MS, 'detach').catch(
+          () => {},
+        );
+        await safeDisconnect();
+        return false;
+      }
       this.elmClient = client;
       const sorted = sortSupportedPids(initReport.supportedPids);
       const modes = createDefaultPidModes(sorted);
@@ -515,27 +664,75 @@ class TelemetryStore {
           lastAdapter: saved,
         }).catch(() => {});
       }
+      if (isStale() || this.connectedDeviceId !== device.id) {
+        return false;
+      }
       await this.runHealthCheck(sorted);
+      if (isStale() || this.connectedDeviceId !== device.id) {
+        return false;
+      }
       this.startPolling();
       return true;
     } catch (err) {
-      await this.transport.disconnect(device.id).catch(() => {});
-      runInAction(() => {
-        this.connectedDeviceId = null;
-        this.connectedDeviceName = null;
-        this.gattProfile = null;
-        this.selectedEndpoints = null;
-        this.initReport = null;
-        this.elmClient = null;
-        this.errorMessage =
-          err instanceof Error ? err.message : 'Connection failed';
-        this.statusMessage = 'Connection failed';
-      });
+      if (localClient) {
+        await raceTimeout(
+          localClient.detach(),
+          DETACH_TIMEOUT_MS,
+          'detach',
+        ).catch(() => {});
+        if (this.elmClient === localClient) {
+          this.elmClient = null;
+        }
+      }
+      // Explicitly cancel the pending/half-open CoreBluetooth connection.
+      await safeDisconnect();
+      if (!isStale()) {
+        runInAction(() => {
+          this.connectedDeviceId = null;
+          this.connectedDeviceName = null;
+          this.gattProfile = null;
+          this.selectedEndpoints = null;
+          this.initReport = null;
+          this.elmClient = null;
+          this.errorMessage =
+            err instanceof Error ? err.message : 'Connection failed';
+          this.statusMessage = 'Connection failed';
+        });
+      }
       return false;
     } finally {
-      runInAction(() => {
-        this.connectingDeviceId = null;
-      });
+      if (!isStale()) {
+        runInAction(() => {
+          this.connectingDeviceId = null;
+        });
+      }
+    }
+  }
+
+  async cancelConnect(): Promise<void> {
+    const id = this.connectingDeviceId;
+    this.connectGeneration += 1;
+    const staleClient = this.elmClient;
+    this.elmClient = null;
+    runInAction(() => {
+      this.connectingDeviceId = null;
+      this.errorMessage = null;
+      this.statusMessage = 'Connection cancelled';
+    });
+    if (staleClient) {
+      await raceTimeout(
+        staleClient.detach(),
+        DETACH_TIMEOUT_MS,
+        'detach',
+      ).catch(() => {});
+    }
+    if (id) {
+      // Explicitly cancel the pending native CoreBluetooth connect() call.
+      await raceTimeout(
+        this.transport.disconnect(id),
+        DISCONNECT_TIMEOUT_MS,
+        'disconnect',
+      ).catch(() => {});
     }
   }
 
@@ -583,7 +780,10 @@ class TelemetryStore {
   }
 
   private restoreRealTransport(): void {
+    this.transport.dispose?.();
     this.transport = new BleManagerTransport();
+    this.transport.start().catch(() => {});
+    this.bindTransportListeners();
     const restoreDelay = this.preMockInterCmdDelayMs;
     this.preMockInterCmdDelayMs = null;
     runInAction(() => {
@@ -594,43 +794,123 @@ class TelemetryStore {
     });
   }
 
-  private async clearConnectionState(reason: string): Promise<void> {
+  private async clearConnectionState(
+    reason: string,
+    options?: {clearError?: boolean},
+  ): Promise<void> {
     if (this.clearingConnection) {
       return;
     }
     this.clearingConnection = true;
     try {
+      // 1. Stop polling and flip UI/connection state synchronously so slow
+      // BLE teardown or disk/DB flushes never leave the app stuck "Connected".
       this.stopPolling();
-      if (this.isRecording) {
-        await this.stopRideRecording();
-      }
-      if (this.elmClient) {
-        await this.elmClient.detach().catch(() => {});
-        this.elmClient = null;
-      }
+      const client = this.elmClient;
+      this.elmClient = null;
+      const shouldStopRecording = this.isRecording && this.activeRide !== null;
+      const rideSnapshot = shouldStopRecording
+        ? ({...this.activeRide!} as RideSummary)
+        : null;
+      const pendingRows = shouldStopRecording
+        ? this.csvBuffer.splice(0, this.csvBuffer.length)
+        : [];
+      const fuelTankSnapshot = {...this.fuelTank};
+      const lastAdapterSnapshot = this.lastAdapter;
+      const fuelModelSnapshot = this.fuelModelMode;
+
       runInAction(() => {
         this.connectedDeviceId = null;
         this.connectedDeviceName = null;
+        this.connectingDeviceId = null;
         this.gattProfile = null;
         this.selectedEndpoints = null;
         this.initReport = null;
+        this.supportedPids = [];
+        this.pidModes = {};
+        this.metrics = {};
         this.sweepHz = 0;
         this.cmdRateHz = 0;
+        this.healthCheck = {
+          milOn: null,
+          dtcCount: null,
+          milDistanceKm: null,
+          obdStandard: null,
+          checkedAtMs: 0,
+        };
         this.statusMessage = reason;
+        if (options?.clearError) {
+          this.errorMessage = null;
+        }
+        if (shouldStopRecording) {
+          this.isRecording = false;
+          this.activeRide = null;
+        }
       });
+
       this.lastSampleAtMs = 0;
       this.lastSpeedKmh = null;
       this.lastFuelRateLh = null;
+      this.lastSlowPolledAt = {};
+      this.sweepTimestamps = [];
+      this.cmdTimestamps = [];
+
+      // 2. Kick off ride finalization without blocking BLE teardown.
+      // rideStorage's lock ensures any later createRideFile/saveAppState waits.
+      if (rideSnapshot) {
+        this.finalizeRideSnapshot(
+          rideSnapshot,
+          pendingRows,
+          fuelTankSnapshot,
+          lastAdapterSnapshot,
+          fuelModelSnapshot,
+        ).catch(() => {});
+      }
+
+      // 3. Detach ELM client with a bounded timeout so hung stopNotifications
+      // during an ignition-off brownout can never stall teardown.
+      if (client) {
+        await raceTimeout(client.detach(), DETACH_TIMEOUT_MS, 'detach').catch(
+          () => {},
+        );
+      }
     } finally {
       this.clearingConnection = false;
     }
   }
 
+  private async finalizeRideSnapshot(
+    ride: RideSummary,
+    pendingRows: RideCsvRow[],
+    fuelTank: FuelTankState,
+    lastAdapter: SavedAdapterInfo | null,
+    fuelModel: FuelModelMode,
+  ): Promise<void> {
+    if (pendingRows.length > 0) {
+      await appendRideRows(ride.filePath, pendingRows).catch(() => {});
+    }
+    const finished: RideSummary = {...ride, endedAtMs: Date.now()};
+    await upsertRideSummary(finished).catch(() => {});
+    await upsertRideInDb(finished, fuelModel).catch(() => {});
+    await saveAppState({
+      fuelTank,
+      lastAdapter,
+    }).catch(() => {});
+    runInAction(() => {
+      this.rides = this.rides.map(r => (r.id === finished.id ? finished : r));
+    });
+  }
+
   async disconnect(): Promise<void> {
-    const id = this.connectedDeviceId;
-    await this.clearConnectionState('Disconnected');
+    const id = this.connectedDeviceId ?? this.connectingDeviceId;
+    this.connectGeneration += 1;
+    await this.clearConnectionState('Disconnected', {clearError: true});
     if (id) {
-      await this.transport.disconnect(id).catch(() => {});
+      await raceTimeout(
+        this.transport.disconnect(id),
+        DISCONNECT_TIMEOUT_MS,
+        'disconnect',
+      ).catch(() => {});
     }
     if (this.isMockMode) {
       this.restoreRealTransport();
@@ -887,7 +1167,11 @@ class TelemetryStore {
         });
         await this.clearConnectionState('Disconnected');
         if (id) {
-          await this.transport.disconnect(id).catch(() => {});
+          await raceTimeout(
+            this.transport.disconnect(id),
+            DISCONNECT_TIMEOUT_MS,
+            'disconnect',
+          ).catch(() => {});
         }
         break;
       }
@@ -911,7 +1195,11 @@ class TelemetryStore {
             `Link lost (${lastErrorCode ?? 'read errors'})`,
           );
           if (id) {
-            await this.transport.disconnect(id).catch(() => {});
+            await raceTimeout(
+              this.transport.disconnect(id),
+              DISCONNECT_TIMEOUT_MS,
+              'disconnect',
+            ).catch(() => {});
           }
           break;
         }
@@ -944,7 +1232,11 @@ class TelemetryStore {
             const id = this.connectedDeviceId;
             await this.clearConnectionState('Disconnected');
             if (id) {
-              await this.transport.disconnect(id).catch(() => {});
+              await raceTimeout(
+                this.transport.disconnect(id),
+                DISCONNECT_TIMEOUT_MS,
+                'disconnect',
+              ).catch(() => {});
             }
             break;
           }

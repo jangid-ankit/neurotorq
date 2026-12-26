@@ -1,5 +1,7 @@
 # Honda CB350RS handlebar voice control on iOS
 
+For the full end-to-end Bluetooth setup, state machines, bounded teardown guarantees, and bike-test checklist covering both Honda BTU and OBD2, see [bluetooth-connectivity.md](bluetooth-connectivity.md).
+
 ## Switches
 
 Use a **brief ENT tap**. This CB350RS sent `04` for a tap. Holding ENT appeared to disable the bike connection without sending a distinct hold event. Do not hold ENT to trigger NeuroTorq. Honda [documents long holds for mode changes](https://global.honda/en/voice-control-system/en-top/faq.html) on some RoadSync switches. The exact Back hold action on this bike is unverified. NeuroTorq registers only Select and leaves Back, Up and Down alone.
@@ -8,12 +10,12 @@ Use a **brief ENT tap**. This CB350RS sent `04` for a tap. Holding ENT appeared 
 
 1. Load a local chat model, check that voice mode works, then end the voice session. Leave the composer empty.
 2. Turn the ignition and bike Bluetooth on, disconnect RoadSync, and open Neurotorq. A normal cold launch leaves the Honda connection **Off**, even if enabled last time. Returning to an app already running can retain its active connection. iOS can also restore a previously enabled Bluetooth session.
-3. In **OBD2 Scanner → Honda BTU**, enable **HONDA BTU F7EB** and accept any iOS pairing prompt. Keep the existing pairing. Wait for **Connected · ENT registered**. Check the dash icon and the panel state before requesting any mode change.
-4. If the bike already forwards ENT, a short tap confirms **Ready** and can launch voice. Otherwise tap **Request phone mode** while parked and wait for **Ready**. The app no longer requests a dash change automatically. Enable **Voice on ENT tap** for foreground voice. **Test voice** checks chat entry independently of the bike.
+3. In **LiveBikeBar** (top of Chat) or **Bluetooth Config → Bike Profile**, enable **Honda BTU** (`HONDA BTU F7EB`) and accept any iOS pairing prompt. Keep the existing pairing. Wait for **Connected · ENT registered**. Check the dash icon and the panel state before requesting any mode change.
+4. If the bike already forwards ENT, a short tap confirms **Ready** and can launch voice. Otherwise tap **Phone mode** / **Request phone mode** while parked and wait for **Ready** (or enable **Auto-enable Phone mode** in Bluetooth Config for `LiveBikeBar` connects). Enable **Voice on ENT tap** for foreground voice. **Test voice** (in legacy `HondaPanel`) checks chat entry independently of the bike.
 
 With ordinary voice closed, a short ENT tap opens a fresh foreground chat. Tap ENT again to exit, including during a reply. The next tap starts another chat. Earlier chats stay in history. Use the on-screen mic to continue the selected chat.
 
-A stopped or missing blinking icon alone does not identify a disconnect. Check whether the panel still says **Connected** or **Ready**, and whether a short ENT tap adds an `04` packet. If setup fails, record the stage and message before retrying. Do not clear the dash pairing. A dropped connection during setup pauses retries. After a successful connection the app can reconnect across ignition cycles, but a new phone mode request may be needed.
+A stopped or missing blinking icon alone does not identify a disconnect. Check whether the panel still says **Connected** or **Ready**, and whether a short ENT tap adds an `04` packet. If setup fails, record the stage and message before retrying. Do not clear the dash pairing. A dropped connection during initial auth/setup pauses retries with a single state event. After a successful connection (including while requesting phone mode), the app keeps reconnect enabled across ignition cycles with a 1.5s debounce on rapid brownout drops, though a new phone mode request may be needed. Switching back to bike mode (`0A`) cancels any pending ENT tap timer to avoid ghost triggers.
 
 ## Use voice from the Home Screen
 

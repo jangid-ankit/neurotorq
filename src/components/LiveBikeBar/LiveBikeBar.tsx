@@ -74,8 +74,9 @@ export const LiveBikeBar: React.FC = observer(() => {
   const {end} = useVoiceModeControls();
   const [hondaInfo, setHondaInfo] = useState<HondaState>();
   const [hint, setHint] = useState<string | null>(null);
-  const [busyConnect, setBusyConnect] = useState(false);
+  const [busyDisconnect, setBusyDisconnect] = useState(false);
   const autoModePendingRef = useRef(false);
+  const cancelledRef = useRef(false);
 
   useEffect(() => {
     if (!hondaBTU.supported) {
@@ -97,8 +98,10 @@ export const LiveBikeBar: React.FC = observer(() => {
 
   const bikeName = voiceModeStore.bikeDisplayName || 'CB350RS';
   const obdConnected = Boolean(telemetryStore.connectedDeviceId);
+  const obdConnecting = Boolean(telemetryStore.connectingDeviceId);
   const hondaEnabled = Boolean(hondaInfo?.enabled);
   const anyConnected = obdConnected || hondaEnabled;
+  const isCancellingState = obdConnecting || busyDisconnect;
   const voiceActive = voiceModeStore.isOpen || voiceModeStore.ride !== 'off';
   const hasModel = Boolean(modelStore.context && modelStore.activeModel);
 
@@ -147,33 +150,49 @@ export const LiveBikeBar: React.FC = observer(() => {
 
   const handleToggleConnect = async () => {
     setHint(null);
-    setBusyConnect(true);
-    try {
-      if (anyConnected) {
-        autoModePendingRef.current = false;
+    if (obdConnecting) {
+      cancelledRef.current = true;
+      autoModePendingRef.current = false;
+      setBusyDisconnect(true);
+      try {
+        if (hondaBTU.supported && hondaEnabled) {
+          hondaBTU.setEnabled(false);
+        }
+        await telemetryStore.cancelConnect();
+      } finally {
+        setBusyDisconnect(false);
+      }
+      return;
+    }
+
+    if (anyConnected) {
+      autoModePendingRef.current = false;
+      setBusyDisconnect(true);
+      try {
         if (hondaBTU.supported && hondaEnabled) {
           hondaBTU.setEnabled(false);
         }
         if (obdConnected) {
           await telemetryStore.disconnect();
         }
-        return;
+      } finally {
+        setBusyDisconnect(false);
       }
+      return;
+    }
 
-      autoModePendingRef.current = voiceModeStore.autoRequestPhoneMode;
-      if (hondaBTU.supported) {
-        hondaBTU.setEnabled(true);
+    cancelledRef.current = false;
+    autoModePendingRef.current = voiceModeStore.autoRequestPhoneMode;
+    if (hondaBTU.supported) {
+      hondaBTU.setEnabled(true);
+    }
+    if (telemetryStore.lastAdapter) {
+      const ok = await telemetryStore.reconnectLastAdapter();
+      if (!ok && !cancelledRef.current) {
+        setHint('OBD2 adapter unreachable. Check ignition or Setup.');
       }
-      if (telemetryStore.lastAdapter) {
-        const ok = await telemetryStore.reconnectLastAdapter();
-        if (!ok) {
-          setHint('OBD2 adapter unreachable. Check ignition or Setup.');
-        }
-      } else {
-        setHint('No default OBD2 adapter saved. Configure in Setup.');
-      }
-    } finally {
-      setBusyConnect(false);
+    } else {
+      setHint('No default OBD2 adapter saved. Configure in Setup.');
     }
   };
 
@@ -211,10 +230,14 @@ export const LiveBikeBar: React.FC = observer(() => {
         <Pressable
           onPress={handleToggleConnect}
           onLongPress={() => navigation.navigate(ROUTES.BLUETOOTH_CONFIG)}
-          disabled={busyConnect}
+          disabled={busyDisconnect}
           accessibilityRole="button"
           accessibilityLabel={
-            anyConnected ? `Disconnect ${bikeName}` : `Connect ${bikeName}`
+            obdConnecting
+              ? `Cancel connecting ${bikeName}`
+              : anyConnected
+                ? `Disconnect ${bikeName}`
+                : `Connect ${bikeName}`
           }
           testID="ride-connect-button"
           style={({pressed}) => [
@@ -222,7 +245,7 @@ export const LiveBikeBar: React.FC = observer(() => {
             {
               backgroundColor: pillBg,
               borderColor: pillBorder,
-              opacity: pressed || busyConnect ? 0.85 : 1,
+              opacity: pressed || busyDisconnect ? 0.85 : 1,
             },
           ]}>
           <Text
@@ -233,7 +256,7 @@ export const LiveBikeBar: React.FC = observer(() => {
           </Text>
 
           <View style={[styles.statusCapsule, {backgroundColor: capsuleBg}]}>
-            {busyConnect ? (
+            {isCancellingState ? (
               <ActivityIndicator size={12} color={pillText} />
             ) : (
               <>

@@ -34,6 +34,12 @@ export interface UartEndpoints {
   reason: string;
 }
 
+export interface DisconnectInfo {
+  domain?: string;
+  code?: number;
+  description?: string;
+}
+
 export interface BluetoothTransport {
   start(): Promise<void>;
   checkState(): Promise<BleAdapterState>;
@@ -65,5 +71,8 @@ export interface BluetoothTransport {
     bytes: number[],
     withoutResponse: boolean,
   ): Promise<void>;
-  onDisconnect(handler: (deviceId: string) => void): () => void;
+  onDisconnect(
+    handler: (deviceId: string, info?: DisconnectInfo) => void,
+  ): () => void;
+  dispose?(): void;
 }
