@@ -1,11 +1,11 @@
 /**
  * Honda CB350RS smart default polling schedule (multi-PID CAN batched!):
- * - Fast (1 request `010C0D0B06`): RPM, Speed, MAP, STFT B1
+ * - Fast (1 request `010C0D0B0611`): RPM, Speed, MAP, STFT B1, Throttle
  * - Slow (batched when due): Fuel Sys 10s, Oil 20s, IAT 20s
- * - Throttle (0111) & Load (0104) start OFF and can be toggled live anytime.
+ * - Load (0104) & other PIDs start OFF and can be toggled live anytime.
  */
 export const ONCE_ON_CONNECT_PIDS = [0x01, 0x21, 0x1c] as const;
-export const FAST_TIER_PIDS = [0x0c, 0x0d, 0x0b, 0x06] as const;
+export const FAST_TIER_PIDS = [0x0c, 0x0d, 0x0b, 0x06, 0x11] as const;
 export const SLOW_TIER_PIDS = [0x03, 0x5c, 0x0f] as const;
 
 export const DEFAULT_SLOW_INTERVAL_MS = 5000;

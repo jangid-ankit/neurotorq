@@ -27,20 +27,11 @@ import {
 import {monoFont} from './theme';
 
 export interface LiveRideValues {
-  rpm: number | null;
-  speedKmh: number | null;
-  mapKpa: number | null;
-  throttlePct: number | null;
   stftB1Pct: number | null;
-  iatC: number | null;
-  oilTempC: number | null;
   fuelSys: string | null;
-  estFuelLh: number | null;
   estKmpl: number | null;
-  sweepRateHz: number;
   cmdRateHz: number;
   estimatedHz: number;
-  avgLatencyMs: number | null;
   rowCount: number;
   errorCount: number;
   estFuelUsedL: number;
@@ -65,10 +56,8 @@ interface Props {
   pidModes: Record<number, PidPollMode>;
   pidMetrics: Record<number, PidMetricSnapshot>;
   pidRatesHz: Record<number, number>;
-  keepScreenAwake: boolean;
   writeWithoutResponse: boolean;
   fuelModelLabel?: string;
-  onToggleKeepScreenAwake: (enabled: boolean) => void;
   onTogglePid: (pid: number) => void;
   onTogglePidTier: (pid: number) => void;
   onApplyPidPreset: (preset: 'core3' | 'core4' | 'allFast' | 'none') => void;
@@ -121,10 +110,8 @@ export function RideScreen({
   pidModes,
   pidMetrics,
   pidRatesHz,
-  keepScreenAwake,
   writeWithoutResponse,
   fuelModelLabel = 'SPEED-DENSITY',
-  onToggleKeepScreenAwake,
   onTogglePid,
   onTogglePidTier,
   onApplyPidPreset,
@@ -205,27 +192,6 @@ export function RideScreen({
         </View>
       ) : null}
 
-      <View style={styles.statsGrid}>
-        <View style={styles.statBox}>
-          <Text style={styles.statLabel}>Live Hz</Text>
-          <Text style={styles.statValue}>{live.sweepRateHz.toFixed(1)}</Text>
-        </View>
-        <View style={styles.statBox}>
-          <Text style={styles.statLabel}>Est. Hz</Text>
-          <Text style={[styles.statValue, styles.textAccent]}>
-            {live.estimatedHz.toFixed(1)}
-          </Text>
-        </View>
-        <View style={styles.statBox}>
-          <Text style={styles.statLabel}>Cmd/s</Text>
-          <Text style={styles.statValue}>{live.cmdRateHz.toFixed(1)}</Text>
-        </View>
-        <View style={styles.statBox}>
-          <Text style={styles.statLabel}>Avg ms</Text>
-          <Text style={styles.statValue}>{live.avgLatencyMs ?? '--'}</Text>
-        </View>
-      </View>
-
       <View style={styles.logBar}>
         <View style={styles.logStatusRow}>
           <View style={styles.logStatusLeft}>
@@ -251,23 +217,11 @@ export function RideScreen({
               </Text>
               <Text style={styles.monoSmall}>
                 {live.rowCount} rows · {fastCount} fast / {slowCount} slow · err{' '}
-                {live.errorCount}
+                {live.errorCount} · est {live.estimatedHz.toFixed(1)} Hz ·{' '}
+                {live.cmdRateHz.toFixed(1)} cmd/s
               </Text>
             </View>
           </View>
-        </View>
-
-        <View style={styles.awakeRow}>
-          <View style={styles.flex1}>
-            <Text style={styles.awakeTitle}>Keep Screen Awake</Text>
-            <Text style={styles.awakeHint}>
-              Optional for handlebar mounting (0ms already runs fast locked)
-            </Text>
-          </View>
-          <Switch
-            value={keepScreenAwake}
-            onValueChange={onToggleKeepScreenAwake}
-          />
         </View>
       </View>
 
@@ -302,39 +256,8 @@ export function RideScreen({
         <Text style={styles.lastErrorText}>Last glitch: {live.lastError}</Text>
       ) : null}
 
-      <View style={styles.grid}>
-        <View style={styles.metricCard}>
-          <Text style={styles.metricLabel}>RPM</Text>
-          <Text style={styles.metricValue}>
-            {live.rpm !== null ? Math.round(live.rpm).toLocaleString() : '----'}
-          </Text>
-          <Text style={styles.metricUnit}>rpm</Text>
-        </View>
-        <View style={styles.metricCard}>
-          <Text style={styles.metricLabel}>SPEED</Text>
-          <Text style={styles.metricValue}>
-            {live.speedKmh !== null ? Math.round(live.speedKmh) : '--'}
-          </Text>
-          <Text style={styles.metricUnit}>km/h</Text>
-        </View>
-        <View style={styles.metricCard}>
-          <Text style={styles.metricLabel}>MAP</Text>
-          <Text style={styles.metricValue}>
-            {live.mapKpa !== null ? Math.round(live.mapKpa) : '--'}
-          </Text>
-          <Text style={styles.metricUnit}>kPa</Text>
-        </View>
-        <View style={styles.metricCard}>
-          <Text style={styles.metricLabel}>THROTTLE</Text>
-          <Text style={styles.metricValue}>
-            {live.throttlePct !== null ? live.throttlePct.toFixed(1) : '--'}
-          </Text>
-          <Text style={styles.metricUnit}>%</Text>
-        </View>
-      </View>
-
       <View style={styles.stripCard}>
-        <Text style={styles.sectionLabel}>HEALTH & SLOW VALUES</Text>
+        <Text style={styles.sectionLabel}>HEALTH & DIAGNOSTICS</Text>
         <View style={styles.kvRow}>
           <Text style={styles.kvText}>
             STFT:{' '}
@@ -345,22 +268,10 @@ export function RideScreen({
             </Text>
           </Text>
           <Text style={styles.kvText}>
-            Oil:{' '}
-            <Text style={styles.kvVal}>
-              {live.oilTempC !== null ? `${live.oilTempC}°C` : '--'}
-            </Text>
-          </Text>
-          <Text style={styles.kvText}>
-            IAT:{' '}
-            <Text style={styles.kvVal}>
-              {live.iatC !== null ? `${live.iatC}°C` : '--'}
-            </Text>
+            Fuel Sys: <Text style={styles.kvVal}>{live.fuelSys ?? '--'}</Text>
           </Text>
         </View>
         <View style={styles.kvRow}>
-          <Text style={styles.kvText}>
-            Fuel Sys: <Text style={styles.kvVal}>{live.fuelSys ?? '--'}</Text>
-          </Text>
           <Text
             style={[
               styles.kvText,
@@ -375,31 +286,14 @@ export function RideScreen({
 
       <View style={styles.fuelCard}>
         <View style={styles.rowBetween}>
-          <Text style={styles.sectionLabel}>EST. FUEL ({fuelModelLabel})</Text>
+          <Text style={styles.sectionLabel}>
+            FUEL TANK ({fuelModelLabel})
+          </Text>
           <Pressable style={styles.chipButton} onPress={onFullTankReset}>
             <Text style={styles.chipButtonText}>
               Full Tank ({fuelTank.capacityL.toFixed(0)}L)
             </Text>
           </Pressable>
-        </View>
-
-        <View style={styles.fuelRow}>
-          <View style={styles.fuelStat}>
-            <Text style={styles.fuelValue}>
-              {live.estFuelLh !== null ? live.estFuelLh.toFixed(2) : '--'}
-            </Text>
-            <Text style={styles.metricUnit}>est. L/h</Text>
-          </View>
-          <View style={styles.fuelStat}>
-            <Text style={styles.fuelValue}>
-              {live.estKmpl !== null ? live.estKmpl.toFixed(1) : '--'}
-            </Text>
-            <Text style={styles.metricUnit}>est. km/L</Text>
-          </View>
-          <View style={styles.fuelStat}>
-            <Text style={styles.fuelValue}>{live.estFuelUsedL.toFixed(3)}</Text>
-            <Text style={styles.metricUnit}>ride L</Text>
-          </View>
         </View>
 
         <View style={styles.barTrack}>
@@ -431,12 +325,12 @@ export function RideScreen({
         <Pressable
           style={styles.presetChip}
           onPress={() => onApplyPidPreset('core3')}>
-          <Text style={styles.presetChipText}>Fast 4 (Batch)</Text>
+          <Text style={styles.presetChipText}>Fast 5 (Batch)</Text>
         </Pressable>
         <Pressable
           style={styles.presetChip}
           onPress={() => onApplyPidPreset('core4')}>
-          <Text style={styles.presetChipText}>+ Throttle</Text>
+          <Text style={styles.presetChipText}>Full Ride</Text>
         </Pressable>
         <Pressable
           style={styles.presetChip}

@@ -8,6 +8,7 @@ import {
   Card,
   Divider,
   Icon,
+  IconButton,
   List,
   SegmentedButtons,
   Switch,
@@ -159,20 +160,34 @@ export const AIStackScreen: React.FC = observer(() => {
                     {isLoading ? (
                       <ActivityIndicator size="small" />
                     ) : isActive ? (
-                      <Button
-                        compact
+                      <IconButton
                         mode="outlined"
-                        onPress={() => modelStore.releaseContext()}>
-                        Unload
-                      </Button>
+                        icon="eject"
+                        size={18}
+                        iconColor={theme.colors.onSurface}
+                        containerColor="transparent"
+                        style={[
+                          styles.iconAction,
+                          {borderColor: theme.colors.outline},
+                        ]}
+                        accessibilityLabel="Unload model"
+                        onPress={() => modelStore.releaseContext()}
+                      />
                     ) : (
-                      <Button
-                        compact
-                        mode="contained-tonal"
+                      <IconButton
+                        mode="outlined"
+                        icon="play-circle-outline"
+                        size={18}
+                        iconColor={theme.colors.onSurface}
+                        containerColor="transparent"
+                        style={[
+                          styles.iconAction,
+                          {borderColor: theme.colors.outline},
+                        ]}
                         disabled={modelStore.isContextLoading}
-                        onPress={() => modelStore.selectModel(model)}>
-                        Load
-                      </Button>
+                        accessibilityLabel="Load model"
+                        onPress={() => modelStore.selectModel(model)}
+                      />
                     )}
                   </View>
                 );
@@ -239,12 +254,19 @@ export const AIStackScreen: React.FC = observer(() => {
                   </Text>
                 </View>
                 {asrStore.spokenLanguage ? (
-                  <Button
-                    compact
+                  <IconButton
                     mode="outlined"
-                    onPress={() => asrStore.setSpokenLanguage(null)}>
-                    {l10n.voiceInput.resetLanguageCta}
-                  </Button>
+                    icon="refresh"
+                    size={18}
+                    iconColor={theme.colors.onSurface}
+                    containerColor="transparent"
+                    style={[
+                      styles.iconAction,
+                      {borderColor: theme.colors.outline},
+                    ]}
+                    accessibilityLabel={l10n.voiceInput.resetLanguageCta}
+                    onPress={() => asrStore.setSpokenLanguage(null)}
+                  />
                 ) : null}
               </View>
             ) : null}
@@ -296,34 +318,61 @@ export const AIStackScreen: React.FC = observer(() => {
                           {l10n.voiceInput.inUseLabel}
                         </Text>
                       ) : (
-                        <Button
-                          compact
+                        <IconButton
                           mode="outlined"
-                          onPress={() => asrStore.selectTier(tier)}>
-                          {l10n.voiceInput.useCta}
-                        </Button>
+                          icon="check"
+                          size={18}
+                          iconColor={theme.colors.onSurface}
+                          containerColor="transparent"
+                          style={[
+                            styles.iconAction,
+                            {borderColor: theme.colors.outline},
+                          ]}
+                          accessibilityLabel={l10n.voiceInput.useCta}
+                          onPress={() => asrStore.selectTier(tier)}
+                        />
                       )}
-                      <Button
-                        compact
-                        mode="text"
-                        textColor={theme.colors.error}
-                        onPress={() => asrStore.deleteModel(tier)}>
-                        {l10n.voiceInput.removeCta}
-                      </Button>
+                      <IconButton
+                        mode="outlined"
+                        icon="trash-can-outline"
+                        size={18}
+                        iconColor={theme.colors.error}
+                        containerColor="transparent"
+                        style={[
+                          styles.iconAction,
+                          {borderColor: theme.colors.outline},
+                        ]}
+                        accessibilityLabel={l10n.voiceInput.removeCta}
+                        onPress={() => asrStore.deleteModel(tier)}
+                      />
                     </View>
                   ) : state === 'downloading' ? (
-                    <Button compact mode="outlined" disabled>
-                      {l10n.voiceInput.downloadingLabel}
-                    </Button>
+                    <View
+                      style={[
+                        styles.iconAction,
+                        styles.iconActionSpinner,
+                        {borderColor: theme.colors.outline},
+                      ]}>
+                      <ActivityIndicator size={16} />
+                    </View>
                   ) : (
-                    <Button
-                      compact
-                      mode="contained-tonal"
-                      onPress={() => asrStore.downloadModel(tier)}>
-                      {state === 'error'
-                        ? l10n.voiceInput.retryCta
-                        : l10n.voiceInput.installCta}
-                    </Button>
+                    <IconButton
+                      mode="outlined"
+                      icon={state === 'error' ? 'refresh' : 'download'}
+                      size={18}
+                      iconColor={theme.colors.onSurface}
+                      containerColor="transparent"
+                      style={[
+                        styles.iconAction,
+                        {borderColor: theme.colors.outline},
+                      ]}
+                      accessibilityLabel={
+                        state === 'error'
+                          ? l10n.voiceInput.retryCta
+                          : l10n.voiceInput.installCta
+                      }
+                      onPress={() => asrStore.downloadModel(tier)}
+                    />
                   )}
                 </View>
               );
@@ -380,14 +429,17 @@ export const AIStackScreen: React.FC = observer(() => {
                   {ttsStore.currentVoice?.name ?? 'None selected'}
                 </Text>
               </View>
-              <Button
-                compact
-                mode="contained-tonal"
+              <IconButton
+                mode="outlined"
                 icon="account-voice"
+                size={18}
+                iconColor={ttsEnabled ? theme.colors.onSurface : undefined}
+                containerColor="transparent"
+                style={[styles.iconAction, {borderColor: theme.colors.outline}]}
                 disabled={!ttsEnabled}
-                onPress={() => ttsStore.openSetupSheet()}>
-                Choose Voice
-              </Button>
+                accessibilityLabel="Choose Voice"
+                onPress={() => ttsStore.openSetupSheet()}
+              />
             </View>
           </View>
         </List.Accordion>
@@ -526,7 +578,10 @@ export const AIStackScreen: React.FC = observer(() => {
           <Button
             mode="outlined"
             icon="microphone-outline"
+            textColor={hondaBTU.supported ? theme.colors.onSurface : undefined}
+            style={[styles.outlinedAction, {borderColor: theme.colors.outline}]}
             contentStyle={styles.buttonContent}
+            labelStyle={styles.outlinedActionLabel}
             disabled={!hondaBTU.supported}
             onPress={() =>
               setVoiceHint(
@@ -627,6 +682,27 @@ const styles = StyleSheet.create({
   },
   audioModeBlock: {
     gap: 10,
+  },
+  iconAction: {
+    width: 38,
+    height: 38,
+    borderRadius: 10,
+    borderWidth: 1,
+    margin: 0,
+  },
+  iconActionSpinner: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  outlinedAction: {
+    borderRadius: 999,
+    borderWidth: 1,
+  },
+  outlinedActionLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    marginVertical: 7,
+    marginHorizontal: 8,
   },
   buttonContent: {
     minHeight: 42,

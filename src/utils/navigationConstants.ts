@@ -1,6 +1,7 @@
 // Navigation route names
 export const ROUTES = {
   // NeuroTorq merged routes
+  CONSOLE: 'Console',
   RIDE: 'Ride',
   SCANNER: 'OBD2 Scanner',
   BLUETOOTH_CONFIG: 'Bluetooth Config',

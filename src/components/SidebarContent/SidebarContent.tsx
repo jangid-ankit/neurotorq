@@ -11,16 +11,12 @@ import {createStyles} from './styles';
 import {chatSessionStore, SessionMetaData} from '../../store';
 import {Menu, RenameModal, Checkbox} from '..';
 import {
-  BenchmarkIcon,
   ChatIcon,
   EditIcon,
-  ModelIcon,
-  PalIcon,
   SettingsIcon,
   ShareIcon,
   StarIcon,
   TrashIcon,
-  AppInfoIcon,
 } from '../../assets/icons';
 import {L10nContext} from '../../utils';
 import {t} from '../../locales';
@@ -554,8 +550,15 @@ export const SidebarContent: React.FC<DrawerContentComponentProps> = observer(
               testID="drawer-item-chat"
             />
             <Drawer.Item
-              label="Live Ride"
-              icon="speedometer"
+              label="Console"
+              icon="gauge"
+              onPress={() => navigateTo(ROUTES.CONSOLE)}
+              style={styles.menuDrawerItem}
+              testID="drawer-item-console"
+            />
+            <Drawer.Item
+              label="Ride Log"
+              icon="chart-timeline-variant"
               onPress={() => navigateTo(ROUTES.RIDE)}
               style={styles.menuDrawerItem}
               testID="drawer-item-ride"
@@ -573,20 +576,6 @@ export const SidebarContent: React.FC<DrawerContentComponentProps> = observer(
               onPress={() => navigateTo(ROUTES.AI_STACK)}
               style={styles.menuDrawerItem}
               testID="drawer-item-ai-stack"
-            />
-            <Drawer.Item
-              label={l10n.components.sidebarContent.menuItems.models}
-              icon={() => <ModelIcon stroke={theme.colors.primary} />}
-              onPress={() => navigateTo(ROUTES.MODELS)}
-              style={styles.menuDrawerItem}
-              testID="drawer-item-models"
-            />
-            <Drawer.Item
-              label="Assistants"
-              icon={() => <PalIcon stroke={theme.colors.primary} />}
-              onPress={() => navigateTo(ROUTES.PALS)}
-              style={styles.menuDrawerItem}
-              testID="drawer-item-pals"
             />
             <Drawer.Item
               label={l10n.components.sidebarContent.menuItems.settings}

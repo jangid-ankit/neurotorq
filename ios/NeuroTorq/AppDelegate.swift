@@ -7,6 +7,8 @@ import ReactAppDependencyProvider
 
 @main
 class AppDelegate: UIResponder, UIApplicationDelegate {
+  static var orientationLock: UIInterfaceOrientationMask = .allButUpsideDown
+
   var window: UIWindow?
 
   var reactNativeDelegate: ReactNativeDelegate?
@@ -47,6 +49,15 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
     configuration.delegateClass = SceneDelegate.self
     return configuration
+  }
+
+  // MARK: - Orientation Support
+
+  func application(
+    _ application: UIApplication,
+    supportedInterfaceOrientationsFor window: UIWindow?
+  ) -> UIInterfaceOrientationMask {
+    return AppDelegate.orientationLock
   }
 
   // MARK: - Metal Configuration

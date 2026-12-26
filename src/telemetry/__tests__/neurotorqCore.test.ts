@@ -22,8 +22,22 @@ import {
   formatLiveSnapshotForPrompt,
   TelemetryRingBuffer,
 } from '../rollingAggregator';
-import {inspectRideCsvTail} from '../rideStorage';
-import {exists, readFile} from '@dr.pogodin/react-native-fs';
+import {
+  inspectRideCsvTail,
+  resolveRideFilePath,
+  shareRideCsv,
+} from '../rideStorage';
+import {
+  DocumentDirectoryPath,
+  exists,
+  readFile,
+} from '@dr.pogodin/react-native-fs';
+import Share from 'react-native-share';
+
+jest.mock('react-native-share', () => ({
+  __esModule: true,
+  default: {open: jest.fn()},
+}));
 
 describe('OLS fuel model & riding state (ride_signature)', () => {
   it('computes empirical OLS fuel rate from RPM and MAP (kPa -> psi)', () => {
@@ -279,5 +293,67 @@ describe('inspectRideCsvTail', () => {
       rowCount: 0,
       lastTimestampMs: null,
     });
+  });
+});
+
+describe('resolveRideFilePath & shareRideCsv', () => {
+  const baseRide = {
+    id: 'ride_1',
+    fileName: 'ride_20261225_120000.csv',
+    filePath:
+      '/var/mobile/Containers/Data/Application/OLD-UUID/Documents/neurotorq/rides/ride_20261225_120000.csv',
+    startedAtMs: 1798180200000,
+    endedAtMs: 1798180800000,
+    rowCount: 100,
+    errorCount: 0,
+    estFuelUsedL: 0.1,
+    distanceEstKm: 3.5,
+    maxRpm: 5000,
+    maxSpeedKmh: 72,
+    maxOilTempC: 90,
+    milOn: false,
+    dtcCount: 0,
+    milDistanceKm: 0,
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('resolves stale container UUID paths to current RIDES_DIR and shares CSV for Files/WhatsApp', async () => {
+    const expectedPath = `${DocumentDirectoryPath}/neurotorq/rides/${baseRide.fileName}`;
+    (exists as jest.Mock).mockImplementation(
+      async (path: string) => path === expectedPath,
+    );
+    (Share.open as jest.Mock).mockResolvedValueOnce({success: true});
+
+    await expect(resolveRideFilePath(baseRide)).resolves.toBe(expectedPath);
+    await shareRideCsv(baseRide);
+
+    expect(Share.open).toHaveBeenCalledWith({
+      title: baseRide.fileName,
+      subject: baseRide.fileName,
+      url: encodeURI(`file://${expectedPath}`),
+      type: 'text/csv',
+      filename: baseRide.fileName,
+      failOnCancel: false,
+    });
+  });
+
+  it('strips a leading file:// scheme on fallback and throws when missing', async () => {
+    const rawFallback = '/tmp/legacy/ride_20261225_120000.csv';
+    const rideWithScheme = {...baseRide, filePath: `file://${rawFallback}`};
+    (exists as jest.Mock).mockImplementation(
+      async (path: string) => path === rawFallback,
+    );
+    await expect(resolveRideFilePath(rideWithScheme)).resolves.toBe(
+      rawFallback,
+    );
+
+    (exists as jest.Mock).mockResolvedValue(false);
+    await expect(shareRideCsv(baseRide)).rejects.toThrow(
+      `Ride CSV file not found: ${baseRide.fileName}`,
+    );
+    expect(Share.open).not.toHaveBeenCalled();
   });
 });

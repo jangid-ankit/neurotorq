@@ -50,6 +50,8 @@
 		A1B2C3D40001400080000002 /* VoiceSessionCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40002400080000002 /* VoiceSessionCoordinator.swift */; };
 		A1B2C3D40001400080000003 /* VoiceSessionModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40002400080000003 /* VoiceSessionModule.swift */; };
 		A1B2C3D40001400080000004 /* VoiceSessionModule.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40002400080000004 /* VoiceSessionModule.m */; };
+		A1B2C3D40001400080000005 /* OrientationModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40002400080000005 /* OrientationModule.swift */; };
+		A1B2C3D40001400080000006 /* OrientationModule.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40002400080000006 /* OrientationModule.m */; };
 		B70FB28C50CE468DAF8D023A /* JetBrainsMono-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = FF9D2CC3DF0F4073AB223CC1 /* JetBrainsMono-Regular.ttf */; };
 		C0270FB5CD74463CA3FF5284 /* Inter-ExtraBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = B033E4AC2D8E41719BF5142F /* Inter-ExtraBold.ttf */; };
 		C12BD91DEBF24C6F8A87DF6E /* JetBrainsMono-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 9FFFE5CF13C04970AB5BF8BF /* JetBrainsMono-Medium.ttf */; };
@@ -117,6 +119,8 @@
 		A1B2C3D40002400080000002 /* VoiceSessionCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = VoiceSessionCoordinator.swift; path = NeuroTorq/VoiceSessionCoordinator.swift; sourceTree = "<group>"; };
 		A1B2C3D40002400080000003 /* VoiceSessionModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = VoiceSessionModule.swift; path = NeuroTorq/VoiceSessionModule.swift; sourceTree = "<group>"; };
 		A1B2C3D40002400080000004 /* VoiceSessionModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = VoiceSessionModule.m; path = NeuroTorq/VoiceSessionModule.m; sourceTree = "<group>"; };
+		A1B2C3D40002400080000005 /* OrientationModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OrientationModule.swift; path = NeuroTorq/OrientationModule.swift; sourceTree = "<group>"; };
+		A1B2C3D40002400080000006 /* OrientationModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = OrientationModule.m; path = NeuroTorq/OrientationModule.m; sourceTree = "<group>"; };
 		A8D9D0A86B69377BF32D2540 /* Pods-NeuroTorq.profiling.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-NeuroTorq.profiling.xcconfig"; path = "Target Support Files/Pods-NeuroTorq/Pods-NeuroTorq.profiling.xcconfig"; sourceTree = "<group>"; };
 		AE37F4EB27084262BAE95F85 /* Inter-Light.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Inter-Light.ttf"; path = "../src/assets/fonts/Inter-Light.ttf"; sourceTree = "<group>"; };
 		B033E4AC2D8E41719BF5142F /* Inter-ExtraBold.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Inter-ExtraBold.ttf"; path = "../src/assets/fonts/Inter-ExtraBold.ttf"; sourceTree = "<group>"; };
@@ -194,6 +198,8 @@
 				A1B2C3D40002400080000002 /* VoiceSessionCoordinator.swift */,
 				A1B2C3D40002400080000003 /* VoiceSessionModule.swift */,
 				A1B2C3D40002400080000004 /* VoiceSessionModule.m */,
+				A1B2C3D40002400080000005 /* OrientationModule.swift */,
+				A1B2C3D40002400080000006 /* OrientationModule.m */,
 				A8B4FFCC2EA5731700CD3B4C /* AskPalIntent.swift */,
 				A8B4FFCD2EA5731700CD3B4C /* LlamaInferenceEngine.swift */,
 				A8B4FFCF2EA5731700CD3B4C /* OpenPalChatIntent.swift */,
@@ -623,6 +629,8 @@
 				A1B2C3D40001400080000002 /* VoiceSessionCoordinator.swift in Sources */,
 				A1B2C3D40001400080000003 /* VoiceSessionModule.swift in Sources */,
 				A1B2C3D40001400080000004 /* VoiceSessionModule.m in Sources */,
+				A1B2C3D40001400080000005 /* OrientationModule.swift in Sources */,
+				A1B2C3D40001400080000006 /* OrientationModule.m in Sources */,
 				A86CF0D42EA57BE100BFFCEE /* LlamaContextWrapper.mm in Sources */,
 				A8B4FFD52EA5731700CD3B4C /* PalDataProvider.swift in Sources */,
 				A8B4FFD62EA5731700CD3B4C /* NeuroTorqShortcuts.swift in Sources */,

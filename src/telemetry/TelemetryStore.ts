@@ -51,6 +51,7 @@ import {
   inspectRideCsvTail,
   loadAppState,
   loadRidesIndex,
+  resolveRideFilePath,
   saveAppState,
   saveRidesIndex,
   type SavedAdapterInfo,
@@ -158,12 +159,18 @@ class TelemetryStore {
   private lastSampleAtMs = 0;
   private activeRideRpmSum = 0;
   private activeRideRpmCount = 0;
+  private tripDistanceKm = 0;
+  private tripFuelUsedL = 0;
+  private tripDurationMs = 0;
+  private tripRpmSum = 0;
+  private tripRpmCount = 0;
   private lastSlowPolledAt: Record<number, number> = {};
   private preMockInterCmdDelayMs: number | null = null;
   private sweepTimestamps: number[] = [];
   private cmdTimestamps: number[] = [];
   private appState: AppStateStatus =
     (AppState.currentState as AppStateStatus) ?? 'active';
+  private visibleTelemetryScreens = new Set<string>();
   private bleStateUnsub: (() => void) | null = null;
   private disconnectUnsub: (() => void) | null = null;
   private appStateSub: {remove(): void} | null = null;
@@ -185,10 +192,16 @@ class TelemetryStore {
       | 'lastSampleAtMs'
       | 'activeRideRpmSum'
       | 'activeRideRpmCount'
+      | 'tripDistanceKm'
+      | 'tripFuelUsedL'
+      | 'tripDurationMs'
+      | 'tripRpmSum'
+      | 'tripRpmCount'
       | 'lastSlowPolledAt'
       | 'preMockInterCmdDelayMs'
       | 'sweepTimestamps'
       | 'cmdTimestamps'
+      | 'visibleTelemetryScreens'
       | 'bleStateUnsub'
       | 'disconnectUnsub'
       | 'appStateSub'
@@ -207,10 +220,16 @@ class TelemetryStore {
       lastSampleAtMs: false,
       activeRideRpmSum: false,
       activeRideRpmCount: false,
+      tripDistanceKm: false,
+      tripFuelUsedL: false,
+      tripDurationMs: false,
+      tripRpmSum: false,
+      tripRpmCount: false,
       lastSlowPolledAt: false,
       preMockInterCmdDelayMs: false,
       sweepTimestamps: false,
       cmdTimestamps: false,
+      visibleTelemetryScreens: false,
       bleStateUnsub: false,
       disconnectUnsub: false,
       appStateSub: false,
@@ -239,13 +258,21 @@ class TelemetryStore {
       let repairedAny = false;
       const ridesData = await Promise.all(
         loadedRides.map(async ride => {
+          const resolvedPath = await resolveRideFilePath(ride);
+          const effectivePath = resolvedPath ?? ride.filePath;
+          const pathChanged = effectivePath !== ride.filePath;
           if (ride.endedAtMs !== null) {
-            return ride;
+            if (!pathChanged) {
+              return ride;
+            }
+            repairedAny = true;
+            return {...ride, filePath: effectivePath};
           }
           repairedAny = true;
-          const tail = await inspectRideCsvTail(ride.filePath);
+          const tail = await inspectRideCsvTail(effectivePath);
           const closed: RideSummary = {
             ...ride,
+            filePath: effectivePath,
             endedAtMs: tail.lastTimestampMs ?? ride.startedAtMs,
             rowCount: Math.max(ride.rowCount, tail.rowCount),
           };
@@ -316,9 +343,24 @@ class TelemetryStore {
     this.initialized = false;
   }
 
-  setRideScreenVisible(visible: boolean): void {
-    this.rideScreenVisible = visible;
+  resetTripStats(): void {
+    this.tripDistanceKm = 0;
+    this.tripFuelUsedL = 0;
+    this.tripDurationMs = 0;
+    this.tripRpmSum = 0;
+    this.tripRpmCount = 0;
+    this.uiTick += 1;
+  }
+
+  setRideScreenVisible(visible: boolean, source: string = 'default'): void {
     if (visible) {
+      this.visibleTelemetryScreens.add(source);
+    } else {
+      this.visibleTelemetryScreens.delete(source);
+    }
+    const nextVisible = this.visibleTelemetryScreens.size > 0;
+    this.rideScreenVisible = nextVisible;
+    if (nextVisible) {
       this.uiTick += 1;
     }
   }
@@ -609,7 +651,7 @@ class TelemetryStore {
   }
 
   startPolling(): void {
-    if (!this.connectedDeviceId) {
+    if (!this.connectedDeviceId || this.pollingLoopActive) {
       return;
     }
     const gen = ++this.pollGeneration;
@@ -686,6 +728,9 @@ class TelemetryStore {
   }
 
   async shareRide(summary: RideSummary): Promise<void> {
+    if (this.activeRide?.id === summary.id) {
+      await this.flushCsvBuffer();
+    }
     await shareRideCsv(summary);
   }
 
@@ -712,7 +757,7 @@ class TelemetryStore {
       const decodedMap: Record<number, DecodedPidValue> = {};
 
       for (const chunk of chunks) {
-        if (!this.pollingLoopActive) {
+        if (!this.pollingLoopActive || this.pollGeneration !== gen) {
           break;
         }
         const canBatch = chunk.length > 1 && chunk.every(hasKnownByteCount);
@@ -776,7 +821,12 @@ class TelemetryStore {
         this.lastSlowPolledAt,
         Date.now(),
       );
-      if (dueSlow !== null && this.pollingLoopActive && this.elmClient) {
+      if (
+        dueSlow !== null &&
+        this.pollingLoopActive &&
+        this.pollGeneration === gen &&
+        this.elmClient
+      ) {
         const t0 = Date.now();
         try {
           const res = await this.elmClient.queryPidNumber(dueSlow);
@@ -798,6 +848,10 @@ class TelemetryStore {
         } catch {
           this.lastSlowPolledAt[dueSlow] = Date.now();
         }
+      }
+
+      if (!this.pollingLoopActive || this.pollGeneration !== gen) {
+        break;
       }
 
       const now = Date.now();
@@ -879,6 +933,13 @@ class TelemetryStore {
           0,
           this.fuelTank.remainingL - usedL,
         );
+      }
+      this.tripDistanceKm += distKm;
+      this.tripFuelUsedL += usedL;
+      this.tripDurationMs += dtMs;
+      if (rpm !== null) {
+        this.tripRpmSum += rpm;
+        this.tripRpmCount += 1;
       }
       if (this.activeRide) {
         this.activeRide.rowCount += 1;
@@ -985,6 +1046,35 @@ class TelemetryStore {
         r.id === snapshot.id && r.endedAtMs === null ? snapshot : r,
       );
     });
+  }
+
+  get tripDisplay(): {
+    distanceKm: number;
+    fuelUsedL: number;
+    avgKmpl: number | null;
+    avgSpeedKmh: number | null;
+    avgRpm: number | null;
+  } {
+    const avgKmpl =
+      this.tripFuelUsedL > 0.005 && this.tripDistanceKm > 0.01
+        ? Math.round((this.tripDistanceKm / this.tripFuelUsedL) * 10) / 10
+        : null;
+    const durationH = this.tripDurationMs / 3_600_000;
+    const avgSpeedKmh =
+      this.tripDurationMs >= 2000
+        ? Math.round(this.tripDistanceKm / durationH)
+        : null;
+    const avgRpm =
+      this.tripRpmCount > 0
+        ? Math.round(this.tripRpmSum / this.tripRpmCount)
+        : null;
+    return {
+      distanceKm: this.tripDistanceKm,
+      fuelUsedL: this.tripFuelUsedL,
+      avgKmpl,
+      avgSpeedKmh,
+      avgRpm,
+    };
   }
 
   get liveSnapshot(): LiveContextSnapshot {

@@ -54,6 +54,7 @@ import {
   // Dev tools screen. Only available in debug mode.
   DevToolsScreen,
 } from './src/screens';
+import {ConsoleScreen} from './src/screens/NeuroTorq/ConsoleScreen';
 import {NeuroTorqRideTab} from './src/screens/NeuroTorq/NeuroTorqRideTab';
 import {NeuroTorqScannerTab} from './src/screens/NeuroTorq/NeuroTorqScannerTab';
 import {BluetoothConfigScreen} from './src/screens/NeuroTorq/BluetoothConfigScreen';
@@ -154,11 +155,19 @@ const App = observer(() => {
                           }}
                         />
                         <Drawer.Screen
+                          name={ROUTES.CONSOLE}
+                          component={gestureHandlerRootHOC(ConsoleScreen)}
+                          options={{
+                            headerShown: false,
+                            title: 'Console',
+                          }}
+                        />
+                        <Drawer.Screen
                           name={ROUTES.RIDE}
                           component={gestureHandlerRootHOC(NeuroTorqRideTab)}
                           options={{
                             headerStyle: styles.headerWithoutDivider,
-                            title: 'Live Ride',
+                            title: 'Ride Log',
                           }}
                         />
                         <Drawer.Screen
@@ -195,6 +204,7 @@ const App = observer(() => {
                             headerRight: () => <ModelsHeaderRight />,
                             headerStyle: styles.headerWithoutDivider,
                             title: currentL10n.screenTitles.models,
+                            drawerItemStyle: {display: 'none'},
                           }}
                         />
                         <Drawer.Screen
@@ -204,6 +214,7 @@ const App = observer(() => {
                             headerRight: () => <PalHeaderRight />,
                             headerStyle: styles.headerWithoutDivider,
                             title: 'Assistants',
+                            drawerItemStyle: {display: 'none'},
                           }}
                         />
                         <Drawer.Screen

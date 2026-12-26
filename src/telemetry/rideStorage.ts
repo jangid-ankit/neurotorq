@@ -176,10 +176,34 @@ export async function upsertRideSummary(summary: RideSummary): Promise<void> {
   await saveRidesIndex(next);
 }
 
+function stripFileScheme(path: string): string {
+  return path.replace(/^file:\/\//, '');
+}
+
+/**
+ * Resolves a ride CSV path against the current app sandbox Documents directory
+ * first so rides recorded before an iOS container UUID rotation remain
+ * readable, deletable, and shareable.
+ */
+export async function resolveRideFilePath(
+  summary: Pick<RideSummary, 'fileName' | 'filePath'>,
+): Promise<string | null> {
+  const currentPath = `${RIDES_DIR}/${summary.fileName}`;
+  if (await exists(currentPath)) {
+    return currentPath;
+  }
+  const storedPath = stripFileScheme(summary.filePath);
+  if (storedPath !== currentPath && (await exists(storedPath))) {
+    return storedPath;
+  }
+  return null;
+}
+
 export async function deleteRide(summary: RideSummary): Promise<RideSummary[]> {
   try {
-    if (await exists(summary.filePath)) {
-      await unlink(summary.filePath);
+    const resolvedPath = await resolveRideFilePath(summary);
+    if (resolvedPath) {
+      await unlink(resolvedPath);
     }
   } catch {
     // Ignore missing file on delete
@@ -191,10 +215,16 @@ export async function deleteRide(summary: RideSummary): Promise<RideSummary[]> {
 }
 
 export async function shareRideCsv(summary: RideSummary): Promise<void> {
+  const resolvedPath = await resolveRideFilePath(summary);
+  if (!resolvedPath) {
+    throw new Error(`Ride CSV file not found: ${summary.fileName}`);
+  }
   await Share.open({
     title: summary.fileName,
-    url: `file://${summary.filePath}`,
+    subject: summary.fileName,
+    url: encodeURI(`file://${resolvedPath}`),
     type: 'text/csv',
-    filename: summary.fileName.replace(/\.csv$/, ''),
+    filename: summary.fileName,
+    failOnCancel: false,
   });
 }
