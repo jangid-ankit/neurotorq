@@ -13,13 +13,6 @@ import {Surface} from '../../components/ui';
 
 import {useTheme} from '../../hooks';
 import {
-  isObdCandidateName,
-  isRxCharacteristic,
-  isTxCharacteristic,
-  normalizeUuid,
-  uuidsEqual,
-} from '../../bluetooth/gattDiscovery';
-import {
   BleAdapterState,
   CharacteristicInfo,
   DiscoveredDevice,
@@ -28,6 +21,53 @@ import {
 } from '../../bluetooth/types';
 import {ElmInitReport} from '../../obd/types';
 import {monoFont} from './theme';
+
+const BT_BASE_SUFFIX = '-0000-1000-8000-00805F9B34FB';
+
+function normalizeUuid(uuid: string): string {
+  const upper = uuid.trim().toUpperCase();
+  if (upper.length === 4 && /^[0-9A-F]{4}$/.test(upper)) {
+    return upper;
+  }
+  if (
+    upper.length === 8 &&
+    upper.startsWith('0000') &&
+    /^[0-9A-F]{8}$/.test(upper)
+  ) {
+    return upper.slice(4);
+  }
+  if (upper.startsWith('0000') && upper.endsWith(BT_BASE_SUFFIX)) {
+    return upper.slice(4, 8);
+  }
+  return upper;
+}
+
+function uuidsEqual(a: string, b: string): boolean {
+  return normalizeUuid(a) === normalizeUuid(b);
+}
+
+function isObdCandidateName(name: string | null): boolean {
+  if (!name) {
+    return false;
+  }
+  return /obd|elm|vlink|v-link|veepeak|icar|carista|ios-v|ble-obd|konnwei|mucar|anc/i.test(
+    name,
+  );
+}
+
+function isRxCharacteristic(c: CharacteristicInfo): boolean {
+  return c.properties.some(p => {
+    const lower = p.toLowerCase();
+    return lower === 'notify' || lower === 'indicate';
+  });
+}
+
+function isTxCharacteristic(c: CharacteristicInfo): boolean {
+  return c.properties.some(p => {
+    const lower = p.toLowerCase();
+    return lower === 'write' || lower === 'writewithoutresponse';
+  });
+}
 
 interface Props {
   bleState: BleAdapterState;

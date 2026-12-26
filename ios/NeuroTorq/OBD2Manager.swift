@@ -1,5 +1,6 @@
 import CoreBluetooth
 import Foundation
+import UIKit
 
 // MARK: - GATT UART discovery (parity with src/bluetooth/gattDiscovery.ts)
 
@@ -127,7 +128,13 @@ final class OBD2Manager: NSObject, CBCentralManagerDelegate, CBPeripheralDelegat
   private static let discoverTimeout: TimeInterval = 8.0
   private static let notifyTimeout: TimeInterval = 3.0
   private static let disconnectTimeout: TimeInterval = 2.0
+  private static let brownoutDebounceSeconds: TimeInterval = 1.5
+  private static let rapidDropWindowSeconds: TimeInterval = 5.0
   private static let stateThrottleInterval: TimeInterval = 0.25 // max 4 Hz
+  private static let enabledKey = "obd2.enabled"
+  private static let savedIDKey = "obd2.id"
+  private static let savedNameKey = "obd2.name"
+  private static let savedEndpointsKey = "obd2.endpoints"
 
   private enum Phase: String {
     case idle, scanning, connecting, discoveringServices, discoveringCharacteristics
@@ -206,11 +213,73 @@ final class OBD2Manager: NSObject, CBCentralManagerDelegate, CBPeripheralDelegat
   private var pendingWriteCompletion: ((Error?) -> Void)?
   private var activeWriteCompletion: ((Error?) -> Void)?
 
+  private let defaults = UserDefaults.standard
+  private let rideLogger = OBD2RideLogger()
+  private var autoReconnectEnabled = false
+  private var reconnecting = false
+  private var reconnectAttempt = 0
+  private var isPassiveReconnectAttempt = false
+  private var lastDisconnectAt: TimeInterval = 0
+  private var observersRegistered = false
+  private var appStateString = "active"
+  private var screenAwake = false
+  private var lastIatC: Double?
+  private var lastOilTempC: Double?
+  private var lastFuelSys: String?
+  private var reconnectWork: DispatchWorkItem?
+
   private var opTimeout: DispatchWorkItem?
   private var scanTimeout: DispatchWorkItem?
   private var disconnectTimeoutWork: DispatchWorkItem?
   private var stateEmitWork: DispatchWorkItem?
   private var lastStateEmitTime: TimeInterval = 0
+
+  private var savedID: UUID? {
+    defaults.string(forKey: Self.savedIDKey).flatMap(UUID.init(uuidString:))
+  }
+
+  static func shouldRestore(_ identifiers: [String]?, wasEnabled: Bool, savedID: UUID?) -> Bool {
+    wasEnabled && savedID != nil && identifiers?.contains(restorationID) == true
+  }
+
+  static func reconnectDelay(rapidDrop: Bool) -> TimeInterval {
+    rapidDrop ? brownoutDebounceSeconds : 0
+  }
+
+  override init() {
+    super.init()
+    rideLogger.onRideUpdate = { [weak self] payload in
+      guard let self else { return }
+      self.queue.async {
+        guard self.isObserving, let bridge = self.bridge else { return }
+        bridge.sendEvent(withName: "obd2RideUpdate", body: payload)
+      }
+    }
+    rideLogger.onRollup = { [weak self] payload in
+      guard let self else { return }
+      self.queue.async {
+        guard self.isObserving, let bridge = self.bridge else { return }
+        bridge.sendEvent(withName: "obd2Rollup", body: payload)
+      }
+    }
+  }
+
+  func restoreIfEnabled(_ identifiers: [String]?) {
+    guard Self.shouldRestore(
+      identifiers,
+      wasEnabled: defaults.bool(forKey: Self.enabledKey),
+      savedID: savedID)
+    else { return }
+    queue.async { [weak self] in
+      guard let self, let id = self.savedID else { return }
+      self.autoReconnectEnabled = true
+      self.reconnecting = true
+      self.pendingConnectID = id
+      self.pendingConnectName = self.defaults.string(forKey: Self.savedNameKey)
+      self.requestedEndpoints = self.loadSavedEndpoints()
+      self.ensureCentral()
+    }
+  }
 
   private lazy var commandQueue = ELM327CommandQueue(queue: queue) { [weak self] data, done in
     guard let self else {
@@ -297,6 +366,10 @@ final class OBD2Manager: NSObject, CBCentralManagerDelegate, CBPeripheralDelegat
 
       self.finishScanning(reason: nil)
       self.cancelPendingConnectionState()
+      self.reconnecting = false
+      self.isPassiveReconnectAttempt = false
+      self.reconnectWork?.cancel()
+      self.reconnectWork = nil
 
       self.requestedEndpoints = Self.parseEndpoints(endpoints)
       self.errorMessage = nil
@@ -315,11 +388,41 @@ final class OBD2Manager: NSObject, CBCentralManagerDelegate, CBPeripheralDelegat
   func disconnect() {
     queue.async { [weak self] in
       guard let self else { return }
+      self.autoReconnectEnabled = false
+      self.reconnecting = false
+      self.reconnectAttempt = 0
+      self.isPassiveReconnectAttempt = false
+      self.reconnectWork?.cancel()
+      self.reconnectWork = nil
+      self.defaults.set(false, forKey: Self.enabledKey)
       self.shouldStartScanWhenPoweredOn = false
       self.pendingConnectID = nil
       self.pendingConnectName = nil
       self.finishScanning(reason: nil)
-      self.beginDisconnect(reason: "Disconnected", clearError: true)
+      self.beginDisconnect(reason: "Disconnected", clearError: true, allowReconnect: false)
+    }
+  }
+
+  func startRide(fuelModel: String?, milOn: Bool?, dtcCount: Int?, milDistanceKm: Double?) {
+    rideLogger.startRide(
+      fuelModelRaw: fuelModel,
+      milOn: milOn,
+      dtcCount: dtcCount,
+      milDistanceKm: milDistanceKm)
+  }
+
+  func stopRide() {
+    rideLogger.stopRide()
+  }
+
+  func setFuelModel(_ fuelModel: String) {
+    rideLogger.setFuelModel(fuelModel)
+  }
+
+  func setAppContext(appState: String, screenAwake: Bool) {
+    queue.async { [weak self] in
+      self?.appStateString = appState
+      self?.screenAwake = screenAwake
     }
   }
 
@@ -342,6 +445,19 @@ final class OBD2Manager: NSObject, CBCentralManagerDelegate, CBPeripheralDelegat
   // MARK: - Central lifecycle
 
   private func ensureCentral() {
+    if !observersRegistered {
+      observersRegistered = true
+      NotificationCenter.default.addObserver(
+        self,
+        selector: #selector(handleDidEnterBackground),
+        name: UIApplication.didEnterBackgroundNotification,
+        object: nil)
+      NotificationCenter.default.addObserver(
+        self,
+        selector: #selector(handleDidBecomeActive),
+        name: UIApplication.didBecomeActiveNotification,
+        object: nil)
+    }
     if central != nil { return }
     central = CBCentralManager(
       delegate: self,
@@ -350,6 +466,27 @@ final class OBD2Manager: NSObject, CBCentralManagerDelegate, CBPeripheralDelegat
         CBCentralManagerOptionShowPowerAlertKey: false,
         CBCentralManagerOptionRestoreIdentifierKey: Self.restorationID,
       ])
+  }
+
+  @objc private func handleDidEnterBackground() {
+    queue.async { [weak self] in
+      guard let self else { return }
+      self.appStateString = "background"
+      self.rideLogger.flush()
+      if self.autoReconnectEnabled && self.reconnecting && self.activePeripheral == nil {
+        self.startReconnectScanIfNeeded()
+      }
+    }
+  }
+
+  @objc private func handleDidBecomeActive() {
+    queue.async { [weak self] in
+      guard let self else { return }
+      self.appStateString = "active"
+      if self.autoReconnectEnabled && self.reconnecting && self.activePeripheral == nil {
+        self.attemptReconnect()
+      }
+    }
   }
 
   private func beginScanning(_ central: CBCentralManager) {
@@ -396,9 +533,11 @@ final class OBD2Manager: NSObject, CBCentralManagerDelegate, CBPeripheralDelegat
     pendingConnectName = name ?? peripheral.name
     peripheral.delegate = self
 
-    scheduleOpTimeout(seconds: Self.connectTimeout, label: "Connection") { [weak self] in
-      guard let self, self.phase == .connecting, self.activePeripheral === peripheral else { return }
-      self.failSetup("Connection timed out", cancelPeripheral: peripheral)
+    if !isPassiveReconnectAttempt {
+      scheduleOpTimeout(seconds: Self.connectTimeout, label: "Connection") { [weak self] in
+        guard let self, self.phase == .connecting, self.activePeripheral === peripheral else { return }
+        self.failSetup("Connection timed out", cancelPeripheral: peripheral)
+      }
     }
 
     if peripheral.state == .connected {
@@ -408,18 +547,25 @@ final class OBD2Manager: NSObject, CBCentralManagerDelegate, CBPeripheralDelegat
     }
   }
 
-  private func beginDisconnect(reason: String, clearError: Bool) {
+  private func beginDisconnect(reason: String, clearError: Bool, allowReconnect: Bool = false) {
     pollGeneration += 1
     opTimeout?.cancel()
     opTimeout = nil
     disconnectTimeoutWork?.cancel()
     disconnectTimeoutWork = nil
+    if !allowReconnect {
+      reconnectWork?.cancel()
+      reconnectWork = nil
+    }
     pendingWriteChunks.removeAll()
     let pendingWrite = pendingWriteCompletion
     pendingWriteCompletion = nil
     let activeWrite = activeWriteCompletion
     activeWriteCompletion = nil
     commandQueue.disconnect()
+
+    // Flush & finalize any active native CSV ride cleanly without blocking BLE teardown.
+    rideLogger.stopRide()
 
     let peripheral = activePeripheral
     let rx = rxCharacteristic
@@ -438,10 +584,14 @@ final class OBD2Manager: NSObject, CBCentralManagerDelegate, CBPeripheralDelegat
     lastSlowPolledAt.removeAll()
     sweepTimestamps.removeAll()
     cmdTimestamps.removeAll()
+    lastIatC = nil
+    lastOilTempC = nil
+    lastFuelSys = nil
     sweepHz = 0
     cmdRateHz = 0
     consecutiveErrors = 0
-    statusMessage = reason
+    reconnecting = allowReconnect && autoReconnectEnabled && savedID != nil
+    statusMessage = reconnecting ? "Reconnecting to adapter..." : reason
     if shouldClearError {
       errorMessage = nil
     }
@@ -452,13 +602,15 @@ final class OBD2Manager: NSObject, CBCentralManagerDelegate, CBPeripheralDelegat
 
     rxCharacteristic = nil
     txCharacteristic = nil
-    requestedEndpoints = nil
     pendingServices.removeAll()
     emitStateNow()
 
     guard let peripheral, let central else {
       activePeripheral = nil
       phase = .idle
+      if reconnecting {
+        scheduleAutoReconnect()
+      }
       return
     }
 
@@ -473,9 +625,107 @@ final class OBD2Manager: NSObject, CBCentralManagerDelegate, CBPeripheralDelegat
       self.activePeripheral = nil
       self.phase = .idle
       self.disconnectTimeoutWork = nil
+      if self.reconnecting {
+        self.scheduleAutoReconnect()
+      }
     }
     disconnectTimeoutWork = work
     queue.asyncAfter(deadline: .now() + Self.disconnectTimeout, execute: work)
+  }
+
+  private func scheduleAutoReconnect() {
+    guard autoReconnectEnabled, savedID != nil else {
+      reconnecting = false
+      return
+    }
+    reconnectWork?.cancel()
+    let now = ProcessInfo.processInfo.systemUptime
+    let rapidDrop = (now - lastDisconnectAt) < Self.rapidDropWindowSeconds
+    lastDisconnectAt = now
+    let delay = Self.reconnectDelay(rapidDrop: rapidDrop)
+    reconnecting = true
+    reconnectAttempt += 1
+    statusMessage = "Reconnecting to adapter..."
+    emitStateNow()
+
+    let work = DispatchWorkItem { [weak self] in
+      guard let self else { return }
+      self.reconnectWork = nil
+      self.attemptReconnect()
+    }
+    reconnectWork = work
+    if delay > 0 {
+      queue.asyncAfter(deadline: .now() + delay, execute: work)
+    } else {
+      queue.async(execute: work)
+    }
+  }
+
+  private func attemptReconnect() {
+    guard autoReconnectEnabled, let central, central.state == .poweredOn,
+          let uuid = savedID, activePeripheral == nil
+    else { return }
+    isPassiveReconnectAttempt = true
+    requestedEndpoints = loadSavedEndpoints()
+    pendingConnectID = uuid
+    pendingConnectName = defaults.string(forKey: Self.savedNameKey)
+    phase = .connecting
+    if let retrieved = central.retrievePeripherals(withIdentifiers: [uuid]).first {
+      activePeripheral = retrieved
+      retrieved.delegate = self
+      statusMessage = "Reconnecting to \(pendingConnectName ?? uuid.uuidString)..."
+      emitStateNow()
+      if retrieved.state == .connected {
+        centralManager(central, didConnect: retrieved)
+      } else if retrieved.state != .connecting {
+        central.connect(retrieved, options: nil)
+      }
+    } else {
+      startReconnectScanIfNeeded()
+    }
+  }
+
+  private func startReconnectScanIfNeeded() {
+    guard autoReconnectEnabled, let central, central.state == .poweredOn,
+          activePeripheral == nil
+    else { return }
+    central.stopScan()
+    let isActive = appStateString == "active"
+    let services: [CBUUID]? = isActive ? nil : [
+      CBUUID(string: "FFF0"),
+      CBUUID(string: "FFE0"),
+      CBUUID(string: "18F0"),
+      CBUUID(string: "E7810A71-73AE-499D-8C15-FAA9AEF0C3F2"),
+      CBUUID(string: "6E400001-B5A3-F393-E0A9-E50E24DCCA9E"),
+    ]
+    phase = .scanning
+    statusMessage = "Searching for saved adapter..."
+    central.scanForPeripherals(
+      withServices: services,
+      options: [CBCentralManagerScanOptionAllowDuplicatesKey: false])
+    emitStateNow()
+  }
+
+  private func saveReconnectProfile(peripheral: CBPeripheral, endpoints: OBD2UartEndpoints) {
+    autoReconnectEnabled = true
+    reconnecting = false
+    reconnectAttempt = 0
+    isPassiveReconnectAttempt = false
+    defaults.set(true, forKey: Self.enabledKey)
+    defaults.set(peripheral.identifier.uuidString, forKey: Self.savedIDKey)
+    if let name = pendingConnectName ?? peripheral.name {
+      defaults.set(name, forKey: Self.savedNameKey)
+    }
+    if let data = try? JSONSerialization.data(withJSONObject: endpoints.dictionary) {
+      defaults.set(data, forKey: Self.savedEndpointsKey)
+    }
+  }
+
+  private func loadSavedEndpoints() -> PendingEndpoints? {
+    guard let data = defaults.data(forKey: Self.savedEndpointsKey),
+          let dict = (try? JSONSerialization.jsonObject(with: data)) as? NSDictionary
+    else { return nil }
+    return Self.parseEndpoints(dict)
   }
 
   private func cancelPendingConnectionState() {
@@ -499,10 +749,11 @@ final class OBD2Manager: NSObject, CBCentralManagerDelegate, CBPeripheralDelegat
     opTimeout = nil
     pendingConnectID = nil
     pendingConnectName = nil
+    let shouldRetry = isPassiveReconnectAttempt && autoReconnectEnabled
     errorMessage = message
-    statusMessage = "Connection failed"
+    statusMessage = shouldRetry ? "Reconnecting to adapter..." : "Connection failed"
     let target = cancelPeripheral ?? activePeripheral
-    beginDisconnect(reason: "Connection failed", clearError: false)
+    beginDisconnect(reason: statusMessage, clearError: false, allowReconnect: shouldRetry)
     if let target {
       central?.cancelPeripheralConnection(target)
     }
@@ -535,6 +786,8 @@ final class OBD2Manager: NSObject, CBCentralManagerDelegate, CBPeripheralDelegat
         beginScanning(central)
       } else if let uuid = pendingConnectID, phase == .connecting {
         beginConnect(central: central, uuid: uuid, name: pendingConnectName)
+      } else if autoReconnectEnabled && reconnecting && activePeripheral == nil {
+        attemptReconnect()
       } else {
         emitStateNow()
       }
@@ -543,7 +796,7 @@ final class OBD2Manager: NSObject, CBCentralManagerDelegate, CBPeripheralDelegat
       if connectedDeviceId != nil || connectingDeviceId != nil || activePeripheral != nil {
         pendingConnectID = nil
         errorMessage = bleStateErrorMessage(central.state)
-        beginDisconnect(reason: "Bluetooth turned off", clearError: false)
+        beginDisconnect(reason: "Bluetooth turned off", clearError: false, allowReconnect: false)
       } else {
         emitStateNow()
       }
@@ -559,6 +812,15 @@ final class OBD2Manager: NSObject, CBCentralManagerDelegate, CBPeripheralDelegat
     rssi RSSI: NSNumber
   ) {
     guard phase == .scanning else { return }
+    if reconnecting && autoReconnectEnabled, let target = savedID, peripheral.identifier == target {
+      central.stopScan()
+      activePeripheral = peripheral
+      peripheral.delegate = self
+      phase = .connecting
+      central.connect(peripheral, options: nil)
+      emitStateNow()
+      return
+    }
     let id = peripheral.identifier.uuidString
     let advName = (advertisementData[CBAdvertisementDataLocalNameKey] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines)
     let pName = peripheral.name?.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -608,13 +870,19 @@ final class OBD2Manager: NSObject, CBCentralManagerDelegate, CBPeripheralDelegat
     phase = .idle
 
     if wasDisconnecting {
+      if reconnecting && autoReconnectEnabled {
+        scheduleAutoReconnect()
+      }
       return
     }
     if wasConnecting {
       failSetup(error?.localizedDescription ?? "Adapter disconnected during setup")
     } else {
       errorMessage = error?.localizedDescription
-      beginDisconnect(reason: "Disconnected", clearError: error == nil)
+      beginDisconnect(
+        reason: "Disconnected",
+        clearError: error == nil,
+        allowReconnect: autoReconnectEnabled)
     }
   }
 
@@ -784,6 +1052,9 @@ final class OBD2Manager: NSObject, CBCentralManagerDelegate, CBPeripheralDelegat
       self.connectingDeviceId = nil
       self.phase = .healthCheck
       self.statusMessage = "Connected (\(report.protocolName ?? "OBD2"))"
+      if let endpoints = self.selectedEndpoints {
+        self.saveReconnectProfile(peripheral: peripheral, endpoints: endpoints)
+      }
       self.emitStateNow()
 
       self.commandQueue.runHealthCheck(supportedPids: self.supportedPids) { [weak self] health in
@@ -872,7 +1143,7 @@ final class OBD2Manager: NSObject, CBCentralManagerDelegate, CBPeripheralDelegat
 
       if sawDisconnect {
         errorMessage = "BLE link lost (DISCONNECTED)"
-        beginDisconnect(reason: "Disconnected", clearError: false)
+        beginDisconnect(reason: "Disconnected", clearError: false, allowReconnect: autoReconnectEnabled)
         return
       }
 
@@ -883,7 +1154,10 @@ final class OBD2Manager: NSObject, CBCentralManagerDelegate, CBPeripheralDelegat
         errorMessage = "OBD2 read error (\(codeStr)\(detail)) \(consecutiveErrors)/\(ELM327Schedule.maxConsecutivePollErrors)"
         emitStateNow()
         if consecutiveErrors >= ELM327Schedule.maxConsecutivePollErrors {
-          beginDisconnect(reason: "Link lost (\(codeStr)\(detail))", clearError: false)
+          beginDisconnect(
+            reason: "Link lost (\(codeStr)\(detail))",
+            clearError: false,
+            allowReconnect: autoReconnectEnabled)
           return
         }
         let backoff = ELM327Schedule.backoffMs(forConsecutiveErrors: consecutiveErrors)
@@ -908,6 +1182,33 @@ final class OBD2Manager: NSObject, CBCentralManagerDelegate, CBPeripheralDelegat
         decoded: decoded,
         slowPidPolled: slowPidPolled,
         sweepErrors: sweepErrors)
+
+      // Record directly into native CSV logger so background/locked rides keep logging.
+      let valueByPid = Dictionary(decoded.map { ($0.pidNumber, $0) }, uniquingKeysWith: { _, latest in latest })
+      if let iat = valueByPid[0x0F]?.numericValue { lastIatC = iat }
+      if let oil = valueByPid[0x5C]?.numericValue { lastOilTempC = oil }
+      if let fsys = valueByPid[0x03]?.formatted { lastFuelSys = fsys }
+      rideLogger.record(OBDRideCsvSample(
+        timestampMs: now,
+        sweepMs: sweepMs,
+        rpm: valueByPid[0x0C]?.numericValue,
+        speedKmh: valueByPid[0x0D]?.numericValue,
+        mapKpa: valueByPid[0x0B]?.numericValue,
+        throttlePct: valueByPid[0x11]?.numericValue,
+        stftB1Pct: valueByPid[0x06]?.numericValue,
+        iatC: lastIatC,
+        oilTempC: lastOilTempC,
+        fuelSys: lastFuelSys,
+        slowPidPolled: slowPidPolled,
+        polledPids: ELMPidParser.formatMultiPidHex(fastPids),
+        sweepHz: sweepHz,
+        cmdRateHz: cmdRateHz,
+        interCmdDelayMs: interCmdDelayMs,
+        writeNoResp: selectedEndpoints?.writeWithoutResponse ?? false,
+        appState: appStateString,
+        screenAwake: screenAwake,
+        sweepErrors: sweepErrors))
+
       emitStateThrottled()
 
       let nextDelay = max(0, interCmdDelayMs)
@@ -1060,6 +1361,8 @@ final class OBD2Manager: NSObject, CBCentralManagerDelegate, CBPeripheralDelegat
       "bleState": bleState,
       "isScanning": phase == .scanning,
       "isPolling": phase == .polling,
+      "reconnecting": reconnecting,
+      "reconnectAttempt": reconnectAttempt,
       "devices": sortedDevices,
       "connectedDeviceId": connectedDeviceId ?? NSNull(),
       "connectedDeviceName": connectedDeviceName ?? NSNull(),

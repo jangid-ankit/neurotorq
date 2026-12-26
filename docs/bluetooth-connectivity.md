@@ -3,18 +3,19 @@
 End-to-end architecture, state machines, teardown guarantees, and bike-test checklist for both BLE peripherals used by NeuroTorq on iOS:
 
 - **Honda BTU (ENT handlebar switch)** — native CoreBluetooth via [HondaBTUManager.swift](../ios/NeuroTorq/HondaBTUManager.swift), [HondaBTUModule.swift](../ios/NeuroTorq/HondaBTUModule.swift), [HondaCrypto.swift](../ios/NeuroTorq/HondaCrypto.swift), [HondaENT.swift](../ios/NeuroTorq/HondaENT.swift), and [hondaBTU.ts](../src/native/hondaBTU.ts).
-- **OBD2 adapter (ELM327 BLE UART)** — `react-native-ble-manager` via [BleManagerTransport.ts](../src/bluetooth/BleManagerTransport.ts), [gattDiscovery.ts](../src/bluetooth/gattDiscovery.ts), [elm327Client.ts](../src/obd/elm327Client.ts), and [TelemetryStore.ts](../src/telemetry/TelemetryStore.ts).
+- **OBD2 adapter (ELM327 BLE UART)** — native CoreBluetooth via [OBD2Manager.swift](../ios/NeuroTorq/OBD2Manager.swift), [ELM327Session.swift](../ios/NeuroTorq/ELM327Session.swift), [OBD2RideLogger.swift](../ios/NeuroTorq/OBD2RideLogger.swift), [OBD2Module.swift](../ios/NeuroTorq/OBD2Module.swift), [obd2Native.ts](../src/native/obd2Native.ts), and [TelemetryStore.ts](../src/telemetry/TelemetryStore.ts).
 
 ## Dual CoreBluetooth Architecture
 
-| Concern | Honda BTU (`HondaBTUManager`) | OBD2 Adapter (`SwiftBleManager`) |
+| Concern | Honda BTU (`HondaBTUManager`) | OBD2 Adapter (`OBD2Manager`) |
 | --- | --- | --- |
-| Owner | App-owned singleton, started before RN mounts on restoration | JS-owned via `telemetryStore.init()` after RN mounts |
-| Dispatch queue | `DispatchQueue.main` | `DispatchQueue.main` (no `queueIdentifierKey` yet; deferred to isolate teardown fixes on device) |
-| State restoration | `NeuroTorq.HondaBTU.central` (`restoreIfEnabled`) | None |
+| Owner | App-owned singleton, started before RN mounts on restoration | App-owned singleton, started before RN mounts on restoration |
+| Dispatch queue | `DispatchQueue.main` | Private serial `NeuroTorq.OBD2.serial` + CSV IO `NeuroTorq.OBD2.csvIO` |
+| State restoration | `NeuroTorq.HondaBTU.central` (`restoreIfEnabled`) | `NeuroTorq.OBD2.central` (`restoreIfEnabled`) |
 | Cold-launch default | **Off** (never auto-connects on normal launch) | **Off** (never auto-connects on normal launch) |
+| Ignition-cycle auto-reconnect | Yes (1.5s debounce on rapid drops) | Yes (foreground & background, 1.5s brownout debounce, cancelled on manual disconnect) |
 | Background mode | `bluetooth-central` (`Info.plist`) | `bluetooth-central` (`Info.plist`) |
-| Device matching | Saved `honda.id` UUID, else exact name `"HONDA BTU F7EB"` | User-selected from scan; saved `lastAdapter` + endpoints in `app_state.json` |
+| Device matching | Saved `honda.id` UUID, else exact name `"HONDA BTU F7EB"` | User-selected from scan; saved `obd2.id` + `obd2.endpoints` in `UserDefaults` and `app_state.json` |
 | Daily control | `LiveBikeBar` pill (+ `BluetoothConfigScreen` / `HondaPanel`) | `LiveBikeBar` pill (+ `BluetoothConfigScreen` / `RideScreen` reconnect) |
 
 ---

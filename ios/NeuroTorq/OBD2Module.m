@@ -10,4 +10,11 @@ RCT_EXTERN_METHOD(connect:(NSString *)deviceId
                   endpoints:(nullable NSDictionary *)endpoints)
 RCT_EXTERN_METHOD(disconnect)
 RCT_EXTERN_METHOD(setPidMode:(nonnull NSNumber *)pid mode:(NSString *)mode)
+RCT_EXTERN_METHOD(startRide:(nullable NSString *)fuelModel
+                  milOn:(nullable NSNumber *)milOn
+                  dtcCount:(nullable NSNumber *)dtcCount
+                  milDistanceKm:(nullable NSNumber *)milDistanceKm)
+RCT_EXTERN_METHOD(stopRide)
+RCT_EXTERN_METHOD(setFuelModel:(NSString *)fuelModel)
+RCT_EXTERN_METHOD(setAppContext:(NSString *)appState screenAwake:(BOOL)screenAwake)
 @end

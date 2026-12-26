@@ -12,9 +12,10 @@
 		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
 		1A0D5411C2B6438BA6761FA8 /* Fraunces-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = E99C8033A91D40AB8D2BD167 /* Fraunces-Medium.ttf */; };
 		212EA6EA37D90DE18EF6282E /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */; };
+		2CFA23776D27424F931E49B6 /* HondaBTUTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFE03A9C864740C78C145BDC /* HondaBTUTests.swift */; };
+		395977A8D42949FFBDC96DD7 /* HondaCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D1AD7FB5BB745A8A96FC0F9 /* HondaCrypto.swift */; };
 		3B10D24523854FB69C0BBFD0 /* Fraunces-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = EF0088E7A2A54A98B6421742 /* Fraunces-Regular.ttf */; };
 		3EDC514D4078B7A89BED1E2B /* LlamaMetalGateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6CA3E88E37942C2F4847E70 /* LlamaMetalGateTests.swift */; };
-		2CFA23776D27424F931E49B6 /* HondaBTUTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFE03A9C864740C78C145BDC /* HondaBTUTests.swift */; };
 		468C5914EED04BB8A4C21D62 /* Inter-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 31A359F6A91445EA88D5326B /* Inter-Medium.ttf */; };
 		525EFBDA6DC64C2BBE87063A /* JetBrainsMono-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 9FFFE5CF13C04970AB5BF8BF /* JetBrainsMono-Medium.ttf */; };
 		64C7CA9A61E64268BEC1A3BE /* Inter-Bold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 1C8910232AC14C2091248E32 /* Inter-Bold.ttf */; };
@@ -23,12 +24,18 @@
 		761780ED2CA45674006654EE /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 761780EC2CA45674006654EE /* AppDelegate.swift */; };
 		76C57660BD9A47C38737D8FD /* Inter-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 5D438B7E51F640E5B4532B88 /* Inter-Regular.ttf */; };
 		81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */; };
+		8EFD582EBAD3495FA4DC6446 /* HondaCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D1AD7FB5BB745A8A96FC0F9 /* HondaCrypto.swift */; };
 		957BAF347AA43EA61C0B1EC2 /* LlamaMetalGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF2683BD3A5A47E1D34C52E9 /* LlamaMetalGate.swift */; };
-		395977A8D42949FFBDC96DD7 /* HondaCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D1AD7FB5BB745A8A96FC0F9 /* HondaCrypto.swift */; };
-		E7AEF05D774F449F9F9059FA /* HondaENT.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F8DB9F0BB8F49F1AEF1E7E8 /* HondaENT.swift */; };
+		96BD787DB40B41E7844BCFFF /* HondaENT.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F8DB9F0BB8F49F1AEF1E7E8 /* HondaENT.swift */; };
 		98A9C9EC8A4B4D7C9F59C8FE /* Inter-Thin.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 93A7641D83984354A782059B /* Inter-Thin.ttf */; };
 		9AE3DCE490A24E01AA31653A /* Inter-Light.ttf in Resources */ = {isa = PBXBuildFile; fileRef = AE37F4EB27084262BAE95F85 /* Inter-Light.ttf */; };
 		9BD11C540B6D45308B7727A2 /* Fraunces-MediumItalic.ttf in Resources */ = {isa = PBXBuildFile; fileRef = EE113D56B0AD433688D66860 /* Fraunces-MediumItalic.ttf */; };
+		A1B2C3D40001400080000001 /* CallKitSessionController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40002400080000001 /* CallKitSessionController.swift */; };
+		A1B2C3D40001400080000002 /* VoiceSessionCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40002400080000002 /* VoiceSessionCoordinator.swift */; };
+		A1B2C3D40001400080000003 /* VoiceSessionModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40002400080000003 /* VoiceSessionModule.swift */; };
+		A1B2C3D40001400080000004 /* VoiceSessionModule.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40002400080000004 /* VoiceSessionModule.m */; };
+		A1B2C3D40001400080000005 /* OrientationModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40002400080000005 /* OrientationModule.swift */; };
+		A1B2C3D40001400080000006 /* OrientationModule.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40002400080000006 /* OrientationModule.m */; };
 		A81001102E92E09600935976 /* KeepAwakeModule.mm in Sources */ = {isa = PBXBuildFile; fileRef = A810010E2E92E09600935976 /* KeepAwakeModule.mm */; };
 		A81001162E92FFC900935976 /* HardwareInfoModule.mm in Sources */ = {isa = PBXBuildFile; fileRef = A81001152E92FFC900935976 /* HardwareInfoModule.mm */; };
 		A86CF0D42EA57BE100BFFCEE /* LlamaContextWrapper.mm in Sources */ = {isa = PBXBuildFile; fileRef = A86CF0D32EA57BE100BFFCEE /* LlamaContextWrapper.mm */; settings = {COMPILER_FLAGS = "-I\"$(SRCROOT)/../node_modules/llama.rn/cpp\" -I\"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp\" -I\"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/include\" -I\"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/include\" -I\"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src\" -I\"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/common\" -I\"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/src\" -I\"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/ggml/src/ggml-cpu\" -I\"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/tools/mtmd\" -I\"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/vendor\" -I\"$(SRCROOT)/../node_modules/llama.rn/vendor/llama.cpp/vendor/hash\" -I\"$(SRCROOT)/../node_modules/llama.rn/vendor/codec.cpp/include\" -I\"$(SRCROOT)/../node_modules/llama.rn/vendor/codec.cpp/common\" -I\"$(SRCROOT)/../node_modules/llama.rn/vendor/codec.cpp/src\" -I\"$(PODS_ROOT)/Headers/Private/Yoga\" -I\"${PODS_ROOT}/React-graphics\" -I\"${PODS_ROOT}/React-graphics/react/renderer/graphics/platform/ios\" -I\"${PODS_ROOT}/React-Fabric\" -I\"${PODS_ROOT}/React-Fabric/react/renderer/components/view/platform/cxx\" -I\"${PODS_ROOT}/React-FabricImage\" -I\"${PODS_ROOT}/ReactCommon\" -I\"${PODS_ROOT}/ReactCommon/react/nativemodule/core\" -I\"${PODS_ROOT}/React-runtimeexecutor\" -I\"${PODS_ROOT}/React-runtimeexecutor/platform/ios\" -I\"${PODS_ROOT}/React-NativeModulesApple\" -I\"${PODS_ROOT}/React-RCTFabric\" -I\"${PODS_ROOT}/React-utils\" -I\"${PODS_ROOT}/React-featureflags\" -I\"${PODS_ROOT}/React-debug\" -I\"${PODS_ROOT}/React-ImageManager\" -I\"${PODS_ROOT}/React-rendererdebug\" -I\"${PODS_ROOT}/React-renderercss\" -I\"$(PODS_ROOT)/ReactNativeDependencies/Headers\""; }; };
@@ -42,32 +49,27 @@
 		A8B4FFDC2EA5736100CD3B4C /* DeepLinkModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8B4FFDB2EA5736100CD3B4C /* DeepLinkModule.swift */; };
 		A8B4FFDD2EA5736100CD3B4C /* DeepLinkModule.m in Sources */ = {isa = PBXBuildFile; fileRef = A8B4FFDA2EA5736100CD3B4C /* DeepLinkModule.m */; };
 		A8C100012EA5736100CD3B4C /* MediaButtonModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8C100042EA5736100CD3B4C /* MediaButtonModule.swift */; };
-		DBE3137499864EA395C2AF1C /* HondaBTUModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1F8D08675AF4B02AC57B97F /* HondaBTUModule.swift */; };
-		CF3B12ED763F4A12B2E651BE /* HondaBTUManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E00FBB874C844739F1E59A9 /* HondaBTUManager.swift */; };
 		A8C100022EA5736100CD3B4C /* MediaButtonModule.m in Sources */ = {isa = PBXBuildFile; fileRef = A8C100032EA5736100CD3B4C /* MediaButtonModule.m */; };
-		F9F229018DE74F28ACFBCADD /* HondaBTUModule.m in Sources */ = {isa = PBXBuildFile; fileRef = C8D2616AC8E7445C9D7ECA67 /* HondaBTUModule.m */; };
-		A1B2C3D40001400080000001 /* CallKitSessionController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40002400080000001 /* CallKitSessionController.swift */; };
-		A1B2C3D40001400080000002 /* VoiceSessionCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40002400080000002 /* VoiceSessionCoordinator.swift */; };
-		A1B2C3D40001400080000003 /* VoiceSessionModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40002400080000003 /* VoiceSessionModule.swift */; };
-		A1B2C3D40001400080000004 /* VoiceSessionModule.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40002400080000004 /* VoiceSessionModule.m */; };
-		A1B2C3D40001400080000005 /* OrientationModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40002400080000005 /* OrientationModule.swift */; };
-		A1B2C3D40001400080000006 /* OrientationModule.m in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D40002400080000006 /* OrientationModule.m */; };
+		B70FB28C50CE468DAF8D023A /* JetBrainsMono-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = FF9D2CC3DF0F4073AB223CC1 /* JetBrainsMono-Regular.ttf */; };
+		C0270FB5CD74463CA3FF5284 /* Inter-ExtraBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = B033E4AC2D8E41719BF5142F /* Inter-ExtraBold.ttf */; };
+		C12BD91DEBF24C6F8A87DF6E /* JetBrainsMono-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 9FFFE5CF13C04970AB5BF8BF /* JetBrainsMono-Medium.ttf */; };
+		C59DFCFFEF9345419C9E30E2 /* Fraunces-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = E99C8033A91D40AB8D2BD167 /* Fraunces-Medium.ttf */; };
+		CF3B12ED763F4A12B2E651BE /* HondaBTUManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8E00FBB874C844739F1E59A9 /* HondaBTUManager.swift */; };
+		D2383657A264CC8550057BF7 /* Pods_NeuroTorq.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4DFBC07983ED2DF7BDC06A78 /* Pods_NeuroTorq.framework */; };
+		D8E18E11449A09A8A897589A /* LlamaMetalGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF2683BD3A5A47E1D34C52E9 /* LlamaMetalGate.swift */; };
+		DBE3137499864EA395C2AF1C /* HondaBTUModule.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1F8D08675AF4B02AC57B97F /* HondaBTUModule.swift */; };
 		E0B200010000400080000001 /* ELM327Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0B200020000400080000001 /* ELM327Session.swift */; };
 		E0B200010000400080000002 /* OBD2Manager.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0B200020000400080000002 /* OBD2Manager.swift */; };
 		E0B200010000400080000003 /* OBD2Module.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0B200020000400080000003 /* OBD2Module.swift */; };
 		E0B200010000400080000004 /* OBD2Module.m in Sources */ = {isa = PBXBuildFile; fileRef = E0B200020000400080000004 /* OBD2Module.m */; };
 		E0B200010000400080000005 /* ELM327Session.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0B200020000400080000001 /* ELM327Session.swift */; };
 		E0B200010000400080000006 /* OBD2ManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0B200020000400080000005 /* OBD2ManagerTests.swift */; };
-		B70FB28C50CE468DAF8D023A /* JetBrainsMono-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = FF9D2CC3DF0F4073AB223CC1 /* JetBrainsMono-Regular.ttf */; };
-		C0270FB5CD74463CA3FF5284 /* Inter-ExtraBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = B033E4AC2D8E41719BF5142F /* Inter-ExtraBold.ttf */; };
-		C12BD91DEBF24C6F8A87DF6E /* JetBrainsMono-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 9FFFE5CF13C04970AB5BF8BF /* JetBrainsMono-Medium.ttf */; };
-		C59DFCFFEF9345419C9E30E2 /* Fraunces-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = E99C8033A91D40AB8D2BD167 /* Fraunces-Medium.ttf */; };
-		D2383657A264CC8550057BF7 /* Pods_NeuroTorq.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 4DFBC07983ED2DF7BDC06A78 /* Pods_NeuroTorq.framework */; };
-		D8E18E11449A09A8A897589A /* LlamaMetalGate.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF2683BD3A5A47E1D34C52E9 /* LlamaMetalGate.swift */; };
-		8EFD582EBAD3495FA4DC6446 /* HondaCrypto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D1AD7FB5BB745A8A96FC0F9 /* HondaCrypto.swift */; };
-		96BD787DB40B41E7844BCFFF /* HondaENT.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F8DB9F0BB8F49F1AEF1E7E8 /* HondaENT.swift */; };
+		E0B200010000400080000007 /* OBD2RideLogger.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0B200020000400080000006 /* OBD2RideLogger.swift */; };
+		E0B200010000400080000008 /* OBD2RideLogger.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0B200020000400080000006 /* OBD2RideLogger.swift */; };
+		E7AEF05D774F449F9F9059FA /* HondaENT.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F8DB9F0BB8F49F1AEF1E7E8 /* HondaENT.swift */; };
 		EB8350408C2C4824B1AEDD41 /* Fraunces-Italic.ttf in Resources */ = {isa = PBXBuildFile; fileRef = 5CA7744EABD04174A8E4568B /* Fraunces-Italic.ttf */; };
 		F445F07A7EF35EE42F33E70E /* Pods_NeuroTorqTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5BE9178918FB554430859394 /* Pods_NeuroTorqTests.framework */; };
+		F9F229018DE74F28ACFBCADD /* HondaBTUModule.m in Sources */ = {isa = PBXBuildFile; fileRef = C8D2616AC8E7445C9D7ECA67 /* HondaBTUModule.m */; };
 		FF002F1D6D914619BAB71A78 /* Inter-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = C5BB422A56184C889DB9EAFD /* Inter-SemiBold.ttf */; };
 /* End PBXBuildFile section */
 
@@ -88,18 +90,27 @@
 		13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = PrivacyInfo.xcprivacy; path = NeuroTorq/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		1C8910232AC14C2091248E32 /* Inter-Bold.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Inter-Bold.ttf"; path = "../src/assets/fonts/Inter-Bold.ttf"; sourceTree = "<group>"; };
 		1DD32FCAE4CC46F1E23FD870 /* Pods-NeuroTorq-NeuroTorqTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-NeuroTorq-NeuroTorqTests.debug.xcconfig"; path = "Target Support Files/Pods-NeuroTorq-NeuroTorqTests/Pods-NeuroTorq-NeuroTorqTests.debug.xcconfig"; sourceTree = "<group>"; };
+		2D1AD7FB5BB745A8A96FC0F9 /* HondaCrypto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HondaCrypto.swift; path = NeuroTorq/HondaCrypto.swift; sourceTree = "<group>"; };
 		31A359F6A91445EA88D5326B /* Inter-Medium.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Inter-Medium.ttf"; path = "../src/assets/fonts/Inter-Medium.ttf"; sourceTree = "<group>"; };
 		4DFBC07983ED2DF7BDC06A78 /* Pods_NeuroTorq.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_NeuroTorq.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		5BE9178918FB554430859394 /* Pods_NeuroTorqTests.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_NeuroTorqTests.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		5CA7744EABD04174A8E4568B /* Fraunces-Italic.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Fraunces-Italic.ttf"; path = "../src/assets/fonts/Fraunces-Italic.ttf"; sourceTree = "<group>"; };
 		5D438B7E51F640E5B4532B88 /* Inter-Regular.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Inter-Regular.ttf"; path = "../src/assets/fonts/Inter-Regular.ttf"; sourceTree = "<group>"; };
+		6F8DB9F0BB8F49F1AEF1E7E8 /* HondaENT.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HondaENT.swift; path = NeuroTorq/HondaENT.swift; sourceTree = "<group>"; };
 		7545B8526CB62FD9736F06EE /* Pods-NeuroTorq-NeuroTorqTests.profiling.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-NeuroTorq-NeuroTorqTests.profiling.xcconfig"; path = "Target Support Files/Pods-NeuroTorq-NeuroTorqTests/Pods-NeuroTorq-NeuroTorqTests.profiling.xcconfig"; sourceTree = "<group>"; };
 		761780EC2CA45674006654EE /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = NeuroTorq/AppDelegate.swift; sourceTree = "<group>"; };
 		7679C04803B13C51110CF733 /* Pods-NeuroTorq-NeuroTorqTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-NeuroTorq-NeuroTorqTests.release.xcconfig"; path = "Target Support Files/Pods-NeuroTorq-NeuroTorqTests/Pods-NeuroTorq-NeuroTorqTests.release.xcconfig"; sourceTree = "<group>"; };
 		81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = NeuroTorq/LaunchScreen.storyboard; sourceTree = "<group>"; };
+		8E00FBB874C844739F1E59A9 /* HondaBTUManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HondaBTUManager.swift; path = NeuroTorq/HondaBTUManager.swift; sourceTree = "<group>"; };
 		93A7641D83984354A782059B /* Inter-Thin.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Inter-Thin.ttf"; path = "../src/assets/fonts/Inter-Thin.ttf"; sourceTree = "<group>"; };
 		94722BA2FE16147631D7CA68 /* Pods-NeuroTorq.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-NeuroTorq.release.xcconfig"; path = "Target Support Files/Pods-NeuroTorq/Pods-NeuroTorq.release.xcconfig"; sourceTree = "<group>"; };
 		9FFFE5CF13C04970AB5BF8BF /* JetBrainsMono-Medium.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "JetBrainsMono-Medium.ttf"; path = "../src/assets/fonts/JetBrainsMono-Medium.ttf"; sourceTree = "<group>"; };
+		A1B2C3D40002400080000001 /* CallKitSessionController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CallKitSessionController.swift; path = NeuroTorq/CallKitSessionController.swift; sourceTree = "<group>"; };
+		A1B2C3D40002400080000002 /* VoiceSessionCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = VoiceSessionCoordinator.swift; path = NeuroTorq/VoiceSessionCoordinator.swift; sourceTree = "<group>"; };
+		A1B2C3D40002400080000003 /* VoiceSessionModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = VoiceSessionModule.swift; path = NeuroTorq/VoiceSessionModule.swift; sourceTree = "<group>"; };
+		A1B2C3D40002400080000004 /* VoiceSessionModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = VoiceSessionModule.m; path = NeuroTorq/VoiceSessionModule.m; sourceTree = "<group>"; };
+		A1B2C3D40002400080000005 /* OrientationModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OrientationModule.swift; path = NeuroTorq/OrientationModule.swift; sourceTree = "<group>"; };
+		A1B2C3D40002400080000006 /* OrientationModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = OrientationModule.m; path = NeuroTorq/OrientationModule.m; sourceTree = "<group>"; };
 		A810010E2E92E09600935976 /* KeepAwakeModule.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = KeepAwakeModule.mm; path = NeuroTorq/KeepAwakeModule.mm; sourceTree = "<group>"; };
 		A81001122E92E09800935976 /* NeuroTorq-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "NeuroTorq-Bridging-Header.h"; sourceTree = "<group>"; };
 		A81001152E92FFC900935976 /* HardwareInfoModule.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; name = HardwareInfoModule.mm; path = NeuroTorq/HardwareInfoModule.mm; sourceTree = "<group>"; };
@@ -117,32 +128,24 @@
 		A8B4FFDA2EA5736100CD3B4C /* DeepLinkModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = DeepLinkModule.m; path = NeuroTorq/DeepLinkModule.m; sourceTree = "<group>"; };
 		A8B4FFDB2EA5736100CD3B4C /* DeepLinkModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = DeepLinkModule.swift; path = NeuroTorq/DeepLinkModule.swift; sourceTree = "<group>"; };
 		A8C100032EA5736100CD3B4C /* MediaButtonModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = MediaButtonModule.m; path = NeuroTorq/MediaButtonModule.m; sourceTree = "<group>"; };
-		C8D2616AC8E7445C9D7ECA67 /* HondaBTUModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = HondaBTUModule.m; path = NeuroTorq/HondaBTUModule.m; sourceTree = "<group>"; };
 		A8C100042EA5736100CD3B4C /* MediaButtonModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = MediaButtonModule.swift; path = NeuroTorq/MediaButtonModule.swift; sourceTree = "<group>"; };
+		A8D9D0A86B69377BF32D2540 /* Pods-NeuroTorq.profiling.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-NeuroTorq.profiling.xcconfig"; path = "Target Support Files/Pods-NeuroTorq/Pods-NeuroTorq.profiling.xcconfig"; sourceTree = "<group>"; };
+		AE37F4EB27084262BAE95F85 /* Inter-Light.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Inter-Light.ttf"; path = "../src/assets/fonts/Inter-Light.ttf"; sourceTree = "<group>"; };
+		B033E4AC2D8E41719BF5142F /* Inter-ExtraBold.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Inter-ExtraBold.ttf"; path = "../src/assets/fonts/Inter-ExtraBold.ttf"; sourceTree = "<group>"; };
+		B6CA3E88E37942C2F4847E70 /* LlamaMetalGateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LlamaMetalGateTests.swift; path = NeuroTorqTests/LlamaMetalGateTests.swift; sourceTree = "<group>"; };
+		BF2683BD3A5A47E1D34C52E9 /* LlamaMetalGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LlamaMetalGate.swift; path = NeuroTorq/LlamaMetalGate.swift; sourceTree = "<group>"; };
+		BFE03A9C864740C78C145BDC /* HondaBTUTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HondaBTUTests.swift; path = NeuroTorqTests/HondaBTUTests.swift; sourceTree = "<group>"; };
 		C1F8D08675AF4B02AC57B97F /* HondaBTUModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HondaBTUModule.swift; path = NeuroTorq/HondaBTUModule.swift; sourceTree = "<group>"; };
-		8E00FBB874C844739F1E59A9 /* HondaBTUManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HondaBTUManager.swift; path = NeuroTorq/HondaBTUManager.swift; sourceTree = "<group>"; };
-		A1B2C3D40002400080000001 /* CallKitSessionController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = CallKitSessionController.swift; path = NeuroTorq/CallKitSessionController.swift; sourceTree = "<group>"; };
-		A1B2C3D40002400080000002 /* VoiceSessionCoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = VoiceSessionCoordinator.swift; path = NeuroTorq/VoiceSessionCoordinator.swift; sourceTree = "<group>"; };
-		A1B2C3D40002400080000003 /* VoiceSessionModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = VoiceSessionModule.swift; path = NeuroTorq/VoiceSessionModule.swift; sourceTree = "<group>"; };
-		A1B2C3D40002400080000004 /* VoiceSessionModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = VoiceSessionModule.m; path = NeuroTorq/VoiceSessionModule.m; sourceTree = "<group>"; };
-		A1B2C3D40002400080000005 /* OrientationModule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OrientationModule.swift; path = NeuroTorq/OrientationModule.swift; sourceTree = "<group>"; };
-		A1B2C3D40002400080000006 /* OrientationModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = OrientationModule.m; path = NeuroTorq/OrientationModule.m; sourceTree = "<group>"; };
+		C5BB422A56184C889DB9EAFD /* Inter-SemiBold.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Inter-SemiBold.ttf"; path = "../src/assets/fonts/Inter-SemiBold.ttf"; sourceTree = "<group>"; };
+		C8D2616AC8E7445C9D7ECA67 /* HondaBTUModule.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = HondaBTUModule.m; path = NeuroTorq/HondaBTUModule.m; sourceTree = "<group>"; };
+		CBF6C548BB3F2A8C092AF65F /* Pods-NeuroTorqTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-NeuroTorqTests.release.xcconfig"; path = "Target Support Files/Pods-NeuroTorqTests/Pods-NeuroTorqTests.release.xcconfig"; sourceTree = "<group>"; };
+		DA6A370051DF3CD40E35EB5C /* Pods-NeuroTorqTests.profiling.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-NeuroTorqTests.profiling.xcconfig"; path = "Target Support Files/Pods-NeuroTorqTests/Pods-NeuroTorqTests.profiling.xcconfig"; sourceTree = "<group>"; };
 		E0B200020000400080000001 /* ELM327Session.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ELM327Session.swift; path = NeuroTorq/ELM327Session.swift; sourceTree = "<group>"; };
 		E0B200020000400080000002 /* OBD2Manager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OBD2Manager.swift; path = NeuroTorq/OBD2Manager.swift; sourceTree = "<group>"; };
 		E0B200020000400080000003 /* OBD2Module.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OBD2Module.swift; path = NeuroTorq/OBD2Module.swift; sourceTree = "<group>"; };
 		E0B200020000400080000004 /* OBD2Module.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; name = OBD2Module.m; path = NeuroTorq/OBD2Module.m; sourceTree = "<group>"; };
 		E0B200020000400080000005 /* OBD2ManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OBD2ManagerTests.swift; path = NeuroTorqTests/OBD2ManagerTests.swift; sourceTree = "<group>"; };
-		A8D9D0A86B69377BF32D2540 /* Pods-NeuroTorq.profiling.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-NeuroTorq.profiling.xcconfig"; path = "Target Support Files/Pods-NeuroTorq/Pods-NeuroTorq.profiling.xcconfig"; sourceTree = "<group>"; };
-		AE37F4EB27084262BAE95F85 /* Inter-Light.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Inter-Light.ttf"; path = "../src/assets/fonts/Inter-Light.ttf"; sourceTree = "<group>"; };
-		B033E4AC2D8E41719BF5142F /* Inter-ExtraBold.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Inter-ExtraBold.ttf"; path = "../src/assets/fonts/Inter-ExtraBold.ttf"; sourceTree = "<group>"; };
-		B6CA3E88E37942C2F4847E70 /* LlamaMetalGateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LlamaMetalGateTests.swift; path = NeuroTorqTests/LlamaMetalGateTests.swift; sourceTree = "<group>"; };
-		BFE03A9C864740C78C145BDC /* HondaBTUTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HondaBTUTests.swift; path = NeuroTorqTests/HondaBTUTests.swift; sourceTree = "<group>"; };
-		BF2683BD3A5A47E1D34C52E9 /* LlamaMetalGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LlamaMetalGate.swift; path = NeuroTorq/LlamaMetalGate.swift; sourceTree = "<group>"; };
-		2D1AD7FB5BB745A8A96FC0F9 /* HondaCrypto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HondaCrypto.swift; path = NeuroTorq/HondaCrypto.swift; sourceTree = "<group>"; };
-		6F8DB9F0BB8F49F1AEF1E7E8 /* HondaENT.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HondaENT.swift; path = NeuroTorq/HondaENT.swift; sourceTree = "<group>"; };
-		C5BB422A56184C889DB9EAFD /* Inter-SemiBold.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Inter-SemiBold.ttf"; path = "../src/assets/fonts/Inter-SemiBold.ttf"; sourceTree = "<group>"; };
-		CBF6C548BB3F2A8C092AF65F /* Pods-NeuroTorqTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-NeuroTorqTests.release.xcconfig"; path = "Target Support Files/Pods-NeuroTorqTests/Pods-NeuroTorqTests.release.xcconfig"; sourceTree = "<group>"; };
-		DA6A370051DF3CD40E35EB5C /* Pods-NeuroTorqTests.profiling.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-NeuroTorqTests.profiling.xcconfig"; path = "Target Support Files/Pods-NeuroTorqTests/Pods-NeuroTorqTests.profiling.xcconfig"; sourceTree = "<group>"; };
+		E0B200020000400080000006 /* OBD2RideLogger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = OBD2RideLogger.swift; path = NeuroTorq/OBD2RideLogger.swift; sourceTree = "<group>"; };
 		E99C8033A91D40AB8D2BD167 /* Fraunces-Medium.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Fraunces-Medium.ttf"; path = "../src/assets/fonts/Fraunces-Medium.ttf"; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
 		EE113D56B0AD433688D66860 /* Fraunces-MediumItalic.ttf */ = {isa = PBXFileReference; explicitFileType = undefined; fileEncoding = 9; includeInIndex = 0; lastKnownFileType = unknown; name = "Fraunces-MediumItalic.ttf"; path = "../src/assets/fonts/Fraunces-MediumItalic.ttf"; sourceTree = "<group>"; };
@@ -215,6 +218,7 @@
 				E0B200020000400080000002 /* OBD2Manager.swift */,
 				E0B200020000400080000003 /* OBD2Module.swift */,
 				E0B200020000400080000004 /* OBD2Module.m */,
+				E0B200020000400080000006 /* OBD2RideLogger.swift */,
 				A8B4FFCC2EA5731700CD3B4C /* AskPalIntent.swift */,
 				A8B4FFCD2EA5731700CD3B4C /* LlamaInferenceEngine.swift */,
 				A8B4FFCF2EA5731700CD3B4C /* OpenPalChatIntent.swift */,
@@ -651,6 +655,7 @@
 				E0B200010000400080000002 /* OBD2Manager.swift in Sources */,
 				E0B200010000400080000003 /* OBD2Module.swift in Sources */,
 				E0B200010000400080000004 /* OBD2Module.m in Sources */,
+				E0B200010000400080000007 /* OBD2RideLogger.swift in Sources */,
 				A86CF0D42EA57BE100BFFCEE /* LlamaContextWrapper.mm in Sources */,
 				A8B4FFD52EA5731700CD3B4C /* PalDataProvider.swift in Sources */,
 				A8B4FFD62EA5731700CD3B4C /* NeuroTorqShortcuts.swift in Sources */,
@@ -674,6 +679,7 @@
 				2CFA23776D27424F931E49B6 /* HondaBTUTests.swift in Sources */,
 				E0B200010000400080000005 /* ELM327Session.swift in Sources */,
 				E0B200010000400080000006 /* OBD2ManagerTests.swift in Sources */,
+				E0B200010000400080000008 /* OBD2RideLogger.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

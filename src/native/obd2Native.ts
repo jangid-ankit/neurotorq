@@ -6,7 +6,9 @@ import type {
   UartEndpoints,
 } from '../bluetooth/types';
 import type {DecodedPidValue, ElmInitReport} from '../obd/types';
+import type {RideSummary} from '../telemetry/csvFormat';
 import type {HealthCheckSnapshot, PidPollMode} from '../telemetry/tieredPoller';
+import type {WindowStats} from '../telemetry/rollingAggregator';
 
 export type NativeObd2State = {
   phase:
@@ -23,6 +25,8 @@ export type NativeObd2State = {
   bleState: BleAdapterState;
   isScanning: boolean;
   isPolling: boolean;
+  reconnecting?: boolean;
+  reconnectAttempt?: number;
   devices: DiscoveredDevice[];
   connectedDeviceId: string | null;
   connectedDeviceName: string | null;
@@ -61,13 +65,16 @@ export type NativeObd2SampleBatch = {
   writeWithoutResponse: boolean;
 };
 
+export type NativeObd2Rollup = WindowStats & {
+  rideId: string;
+  bucketStartMs: number;
+};
+
 const nativeModule = Platform.OS === 'ios' && NativeModules.OBD2Module;
 const emitter = nativeModule ? new NativeEventEmitter(nativeModule) : null;
 
-export const USE_NATIVE_OBD2 = Boolean(emitter);
-
 export const obd2Native = {
-  supported: USE_NATIVE_OBD2,
+  supported: Boolean(emitter),
   refresh: () => nativeModule?.refresh(),
   startScan: (durationSeconds = 8) => nativeModule?.startScan(durationSeconds),
   stopScan: () => nativeModule?.stopScan(),
@@ -79,6 +86,22 @@ export const obd2Native = {
   disconnect: () => nativeModule?.disconnect(),
   setPidMode: (pid: number, mode: PidPollMode) =>
     nativeModule?.setPidMode(pid, mode),
+  startRide: (
+    fuelModel: string,
+    milOn: boolean | null,
+    dtcCount: number | null,
+    milDistanceKm: number | null,
+  ) =>
+    nativeModule?.startRide?.(
+      fuelModel,
+      milOn ?? null,
+      dtcCount ?? null,
+      milDistanceKm ?? null,
+    ),
+  stopRide: () => nativeModule?.stopRide?.(),
+  setFuelModel: (fuelModel: string) => nativeModule?.setFuelModel?.(fuelModel),
+  setAppContext: (appState: string, screenAwake: boolean) =>
+    nativeModule?.setAppContext?.(appState, screenAwake),
   observeState(handler: (state: NativeObd2State) => void) {
     const sub = emitter?.addListener('obd2State', event =>
       handler(event as NativeObd2State),
@@ -91,6 +114,18 @@ export const obd2Native = {
   observeSamples(handler: (batch: NativeObd2SampleBatch) => void) {
     const sub = emitter?.addListener('obd2Samples', event =>
       handler(event as NativeObd2SampleBatch),
+    );
+    return () => sub?.remove();
+  },
+  observeRollup(handler: (rollup: NativeObd2Rollup) => void) {
+    const sub = emitter?.addListener('obd2Rollup', event =>
+      handler(event as NativeObd2Rollup),
+    );
+    return () => sub?.remove();
+  },
+  observeRideUpdate(handler: (summary: RideSummary) => void) {
+    const sub = emitter?.addListener('obd2RideUpdate', event =>
+      handler(event as RideSummary),
     );
     return () => sub?.remove();
   },

@@ -21,6 +21,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
   ) -> Bool {
     configureGgmlMetal()
     HondaBTUManager.shared.restoreIfEnabled(launchOptions?[.bluetoothCentrals] as? [String])
+    OBD2Manager.shared.restoreIfEnabled(launchOptions?[.bluetoothCentrals] as? [String])
 
     // Initialize React Native
     let delegate = ReactNativeDelegate()

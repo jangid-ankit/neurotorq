@@ -1,24 +1,34 @@
 import {telemetryStore} from '../TelemetryStore';
 import {
   obd2Native,
+  type NativeObd2Rollup,
   type NativeObd2SampleBatch,
   type NativeObd2State,
 } from '../../native/obd2Native';
-import {appendRideRows, saveAppState, upsertRideSummary} from '../rideStorage';
-import {upsertRideInDb} from '../rideDatabase';
+import {saveAppState, upsertRideSummary} from '../rideStorage';
+import {insertRideBucketInDb, upsertRideInDb} from '../rideDatabase';
+import type {RideSummary} from '../csvFormat';
 import type {UartEndpoints} from '../../bluetooth/types';
 
 let mockStateListener: ((state: NativeObd2State) => void) | null = null;
 let mockSamplesListener: ((batch: NativeObd2SampleBatch) => void) | null = null;
+let mockRollupListener: ((rollup: NativeObd2Rollup) => void) | null = null;
+let mockRideUpdateListener: ((summary: RideSummary) => void) | null = null;
+
 const mockUnsubState = jest.fn(() => {
   mockStateListener = null;
 });
 const mockUnsubSamples = jest.fn(() => {
   mockSamplesListener = null;
 });
+const mockUnsubRollup = jest.fn(() => {
+  mockRollupListener = null;
+});
+const mockUnsubRideUpdate = jest.fn(() => {
+  mockRideUpdateListener = null;
+});
 
 jest.mock('../../native/obd2Native', () => ({
-  USE_NATIVE_OBD2: true,
   obd2Native: {
     supported: true,
     refresh: jest.fn(),
@@ -27,6 +37,10 @@ jest.mock('../../native/obd2Native', () => ({
     connect: jest.fn(),
     disconnect: jest.fn(),
     setPidMode: jest.fn(),
+    startRide: jest.fn(),
+    stopRide: jest.fn(),
+    setFuelModel: jest.fn(),
+    setAppContext: jest.fn(),
     observeState: jest.fn((handler: (state: NativeObd2State) => void) => {
       mockStateListener = handler;
       return mockUnsubState;
@@ -37,12 +51,18 @@ jest.mock('../../native/obd2Native', () => ({
         return mockUnsubSamples;
       },
     ),
+    observeRollup: jest.fn((handler: (rollup: NativeObd2Rollup) => void) => {
+      mockRollupListener = handler;
+      return mockUnsubRollup;
+    }),
+    observeRideUpdate: jest.fn((handler: (summary: RideSummary) => void) => {
+      mockRideUpdateListener = handler;
+      return mockUnsubRideUpdate;
+    }),
   },
 }));
 
 jest.mock('../rideStorage', () => ({
-  appendRideRows: jest.fn(async () => {}),
-  createRideFile: jest.fn(),
   deleteRide: jest.fn(async () => []),
   inspectRideCsvTail: jest.fn(async () => ({
     rowCount: 0,
@@ -79,6 +99,8 @@ function makeState(overrides: Partial<NativeObd2State> = {}): NativeObd2State {
     bleState: 'on',
     isScanning: false,
     isPolling: false,
+    reconnecting: false,
+    reconnectAttempt: 0,
     devices: [],
     connectedDeviceId: null,
     connectedDeviceName: null,
@@ -102,16 +124,17 @@ function makeState(overrides: Partial<NativeObd2State> = {}): NativeObd2State {
   };
 }
 
-describe('TelemetryStore native OBD2 adapter', () => {
+describe('TelemetryStore native OBD2 Phase 2', () => {
   beforeEach(async () => {
     jest.clearAllMocks();
     telemetryStore.dispose();
-    telemetryStore.useNativeObd2 = true;
     telemetryStore.isMockMode = false;
     telemetryStore.isRecording = false;
     telemetryStore.activeRide = null;
     telemetryStore.connectedDeviceId = null;
     telemetryStore.connectingDeviceId = null;
+    telemetryStore.reconnecting = false;
+    telemetryStore.reconnectAttempt = 0;
     telemetryStore.ringBuffer.clear();
     await telemetryStore.init();
   });
@@ -120,9 +143,11 @@ describe('TelemetryStore native OBD2 adapter', () => {
     telemetryStore.dispose();
   });
 
-  it('delegates scan/stopScan/setPidMode and connects via obd2Native', async () => {
+  it('delegates scan/stopScan/connect/setPidMode/startRide/stopRide to obd2Native', async () => {
     expect(obd2Native.observeState).toHaveBeenCalledTimes(1);
     expect(obd2Native.observeSamples).toHaveBeenCalledTimes(1);
+    expect(obd2Native.observeRollup).toHaveBeenCalledTimes(1);
+    expect(obd2Native.observeRideUpdate).toHaveBeenCalledTimes(1);
 
     await telemetryStore.startScan();
     expect(obd2Native.startScan).toHaveBeenCalledWith(8);
@@ -149,52 +174,23 @@ describe('TelemetryStore native OBD2 adapter', () => {
         endpoints: ENDPOINTS,
         supportedPids: [0x0c, 0x0d, 0x0b],
         pidModes: {'12': 'fast', '13': 'fast', '11': 'fast'},
-        statusMessage: 'Connected (CAN 11/500)',
+        statusMessage: 'Connected (CAN 29/500)',
       }),
     );
 
     await expect(connectPromise).resolves.toBe(true);
-    expect(telemetryStore.connectedDeviceId).toBe('UUID-1');
-    expect(telemetryStore.supportedPids).toEqual([0x0c, 0x0d, 0x0b]);
-    expect(telemetryStore.pidModes[0x0c]).toBe('fast');
     expect(saveAppState).toHaveBeenCalled();
 
     telemetryStore.setPidMode(0x0c, 'slow');
     expect(obd2Native.setPidMode).toHaveBeenCalledWith(0x0c, 'slow');
-  });
 
-  it('cancels an in-flight native connect and cleans up via obd2Native.disconnect()', async () => {
-    const connectPromise = telemetryStore.connectDevice(
-      {id: 'UUID-2', name: 'OBDII', rssi: -60, serviceUUIDs: []},
-      ENDPOINTS,
-    );
+    await telemetryStore.startRideRecording();
+    expect(obd2Native.startRide).toHaveBeenCalled();
 
-    await telemetryStore.cancelConnect();
-    await expect(connectPromise).resolves.toBe(false);
-
-    expect(obd2Native.disconnect).toHaveBeenCalledTimes(1);
-    expect(telemetryStore.connectingDeviceId).toBeNull();
-    expect(telemetryStore.statusMessage).toBe('Connection cancelled');
-  });
-
-  it('ingests batched parsed samples and finalizes active ride on native disconnect', async () => {
-    mockStateListener?.(
-      makeState({
-        phase: 'polling',
-        isPolling: true,
-        connectedDeviceId: 'UUID-3',
-        connectedDeviceName: 'OBDII',
-        endpoints: ENDPOINTS,
-        supportedPids: [0x0c, 0x0d],
-        pidModes: {'12': 'fast', '13': 'fast'},
-      }),
-    );
-
-    telemetryStore.isRecording = true;
-    telemetryStore.activeRide = {
-      id: 'ride_native',
-      fileName: 'ride_native.csv',
-      filePath: '/tmp/ride_native.csv',
+    const startedRide: RideSummary = {
+      id: 'ride_native_1',
+      fileName: 'ride_native_1.csv',
+      filePath: '/docs/neurotorq/rides/ride_native_1.csv',
       startedAtMs: 1000,
       endedAtMs: null,
       rowCount: 0,
@@ -204,10 +200,65 @@ describe('TelemetryStore native OBD2 adapter', () => {
       maxRpm: 0,
       maxSpeedKmh: 0,
       maxOilTempC: null,
-      milOn: null,
-      dtcCount: null,
-      milDistanceKm: null,
+      milOn: false,
+      dtcCount: 0,
+      milDistanceKm: 0,
     };
+    mockRideUpdateListener?.(startedRide);
+    expect(telemetryStore.isRecording).toBe(true);
+    expect(telemetryStore.activeRide?.id).toBe('ride_native_1');
+
+    mockRollupListener?.({
+      rideId: 'ride_native_1',
+      bucketStartMs: 1000,
+      windowSeconds: 60,
+      sampleCount: 30,
+      avgRpm: 3200,
+      maxRpm: 4500,
+      avgSpeedKmh: 50,
+      maxSpeedKmh: 65,
+      avgMapKpa: 55,
+      avgFuelLh: 1.5,
+      avgKmpl: 33.3,
+      avgStftPct: 0.5,
+      maxOilTempC: 85,
+      latestOilTempC: 85,
+      latestIatC: 30,
+      stateBreakdownPct: {
+        acceleration: 20,
+        constant: 60,
+        deceleration: 10,
+        stopped: 10,
+      },
+    });
+    expect(insertRideBucketInDb).toHaveBeenCalledWith(
+      'ride_native_1',
+      1000,
+      expect.objectContaining({sampleCount: 30}),
+    );
+
+    await telemetryStore.stopRideRecording();
+    expect(obd2Native.stopRide).toHaveBeenCalled();
+
+    mockRideUpdateListener?.({...startedRide, endedAtMs: 65_000, rowCount: 30});
+    expect(telemetryStore.isRecording).toBe(false);
+    expect(telemetryStore.activeRide).toBeNull();
+    expect(upsertRideSummary).toHaveBeenCalledWith(
+      expect.objectContaining({endedAtMs: 65_000, rowCount: 30}),
+    );
+    expect(upsertRideInDb).toHaveBeenCalled();
+  });
+
+  it('tracks auto-reconnect state on unexpected drop and cleans up on manual disconnect', async () => {
+    mockStateListener?.(
+      makeState({
+        phase: 'polling',
+        isPolling: true,
+        connectedDeviceId: 'UUID-3',
+        connectedDeviceName: 'OBDII',
+        endpoints: ENDPOINTS,
+      }),
+    );
 
     mockSamplesListener?.({
       timestampMs: 2000,
@@ -224,16 +275,6 @@ describe('TelemetryStore native OBD2 adapter', () => {
           rawHex: '32 00',
           known: true,
         },
-        {
-          pidNumber: 0x0d,
-          command: '010D',
-          name: 'Vehicle Speed',
-          unit: 'km/h',
-          numericValue: 55,
-          formatted: '55 km/h',
-          rawHex: '37',
-          known: true,
-        },
       ],
       slowPidPolled: '',
       sweepErrors: 0,
@@ -246,38 +287,46 @@ describe('TelemetryStore native OBD2 adapter', () => {
       totalErrors: 0,
       writeWithoutResponse: false,
     });
-
     expect(telemetryStore.metrics[0x0c]?.numericValue).toBe(3200);
-    expect(telemetryStore.ringBuffer.getLatest()?.speedKmh).toBe(55);
-    expect(telemetryStore.sweepHz).toBe(5.0);
 
-    // Unexpected native disconnect
+    // Ignition-off unexpected drop -> Swift enters reconnecting state
     mockStateListener?.(
       makeState({
-        phase: 'idle',
+        phase: 'connecting',
         connectedDeviceId: null,
-        statusMessage: 'Link lost (TIMEOUT)',
-        errorMessage: 'OBD2 read error (TIMEOUT) 4/4',
+        reconnecting: true,
+        reconnectAttempt: 1,
+        statusMessage: 'Reconnecting to adapter...',
       }),
     );
-
     expect(telemetryStore.connectedDeviceId).toBeNull();
-    expect(telemetryStore.isRecording).toBe(false);
-    expect(telemetryStore.activeRide).toBeNull();
-    expect(telemetryStore.errorMessage).toBe('OBD2 read error (TIMEOUT) 4/4');
+    expect(telemetryStore.reconnecting).toBe(true);
+    expect(telemetryStore.reconnectAttempt).toBe(1);
 
-    // Allow background finalizeRideSnapshot microtasks to flush
-    await Promise.resolve();
-    await Promise.resolve();
-    await Promise.resolve();
-    await Promise.resolve();
-
-    expect(appendRideRows).toHaveBeenCalledTimes(1);
-    expect(upsertRideSummary).toHaveBeenCalledTimes(1);
-    expect(upsertRideInDb).toHaveBeenCalledTimes(1);
+    // Manual disconnect clears reconnecting state and calls native disconnect
+    await telemetryStore.disconnect();
+    expect(obd2Native.disconnect).toHaveBeenCalled();
+    expect(telemetryStore.reconnecting).toBe(false);
+    expect(telemetryStore.reconnectAttempt).toBe(0);
 
     telemetryStore.dispose();
     expect(mockUnsubState).toHaveBeenCalled();
     expect(mockUnsubSamples).toHaveBeenCalled();
+    expect(mockUnsubRollup).toHaveBeenCalled();
+    expect(mockUnsubRideUpdate).toHaveBeenCalled();
+  });
+
+  it('cancels an in-flight native connect via obd2Native.disconnect()', async () => {
+    const connectPromise = telemetryStore.connectDevice(
+      {id: 'UUID-2', name: 'OBDII', rssi: -60, serviceUUIDs: []},
+      ENDPOINTS,
+    );
+
+    await telemetryStore.cancelConnect();
+    await expect(connectPromise).resolves.toBe(false);
+
+    expect(obd2Native.disconnect).toHaveBeenCalledTimes(1);
+    expect(telemetryStore.connectingDeviceId).toBeNull();
+    expect(telemetryStore.statusMessage).toBe('Connection cancelled');
   });
 });

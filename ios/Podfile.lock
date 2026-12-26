@@ -1951,28 +1951,6 @@ PODS:
     - Yoga
   - RNAudioPcmStream (1.1.4):
     - React
-  - RNBleManager (14.1.0):
-    - hermes-engine
-    - RCTRequired
-    - RCTTypeSafety
-    - React-bridging
-    - React-Core
-    - React-Core-prebuilt
-    - React-debug
-    - React-Fabric
-    - React-featureflags
-    - React-graphics
-    - React-ImageManager
-    - React-jsi
-    - React-NativeModulesApple
-    - React-RCTFabric
-    - React-renderercss
-    - React-rendererdebug
-    - React-utils
-    - ReactCodegen
-    - ReactCommon/turbomodule/core
-    - ReactNativeDependencies
-    - Yoga
   - RNCAsyncStorage (2.2.0):
     - hermes-engine
     - RCTRequired
@@ -2662,7 +2640,6 @@ DEPENDENCIES:
   - ReactNativeEnrichedMarkdown (from `../node_modules/react-native-enriched-markdown`)
   - "ReactNativeFs (from `../node_modules/@dr.pogodin/react-native-fs`)"
   - "RNAudioPcmStream (from `../node_modules/@fugood/react-native-audio-pcm-stream`)"
-  - RNBleManager (from `../node_modules/react-native-ble-manager`)
   - "RNCAsyncStorage (from `../node_modules/@react-native-async-storage/async-storage`)"
   - "RNCClipboard (from `../node_modules/@react-native-clipboard/clipboard`)"
   - "RNCMaskedView (from `../node_modules/@react-native-masked-view/masked-view`)"
@@ -2888,8 +2865,6 @@ EXTERNAL SOURCES:
     :path: "../node_modules/@dr.pogodin/react-native-fs"
   RNAudioPcmStream:
     :path: "../node_modules/@fugood/react-native-audio-pcm-stream"
-  RNBleManager:
-    :path: "../node_modules/react-native-ble-manager"
   RNCAsyncStorage:
     :path: "../node_modules/@react-native-async-storage/async-storage"
   RNCClipboard:
@@ -3035,7 +3010,6 @@ SPEC CHECKSUMS:
   ReactNativeEnrichedMarkdown: bb08c676c95f17b01b4d8b4a6487bbc887755369
   ReactNativeFs: ef0fa52230727c4e38075e8c3619acd2d56144ef
   RNAudioPcmStream: 7f54645cfad8a18daebdc45111ebc7be99b4c2a3
-  RNBleManager: 52b02d5c4705da71b5da22873a82f4dbcd7af910
   RNCAsyncStorage: e1d7ae1d3c57e10a41c95346caf5ae4eb6ec87e0
   RNCClipboard: e706ef7ccbbfd69f829c1b683f893bc7668c9fdb
   RNCMaskedView: 2285fe9d39e487339dd40cda1eb15e39049be071

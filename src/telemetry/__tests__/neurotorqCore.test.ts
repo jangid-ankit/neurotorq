@@ -1,9 +1,3 @@
-import {selectObdUartEndpoints} from '../../bluetooth/gattDiscovery';
-import {Elm327Client} from '../../obd/elm327Client';
-import {
-  createCb350MockResponder,
-  MockBluetoothTransport,
-} from '../../obd/mockTransport';
 import {
   classifyRidingState,
   estimateFuelRate,
@@ -153,7 +147,9 @@ describe('TelemetryRingBuffer & prompt snapshot', () => {
     expect(tryDeterministicRideAnswer('What’s my Speed', snap)?.text).toContain(
       '62 km/h',
     );
-    expect(tryDeterministicRideAnswer('oil temp?', snap)?.text).toContain('92°C');
+    expect(tryDeterministicRideAnswer('oil temp?', snap)?.text).toContain(
+      '92°C',
+    );
     expect(
       tryDeterministicRideAnswer('What is my oil temperature?', snap)?.text,
     ).toContain('92°C');
@@ -172,7 +168,10 @@ describe('TelemetryRingBuffer & prompt snapshot', () => {
         snap,
       )?.text,
     ).toContain('No check engine light');
-    const summary = tryDeterministicRideAnswer('Summarise the ride so far', snap);
+    const summary = tryDeterministicRideAnswer(
+      'Summarise the ride so far',
+      snap,
+    );
     expect(summary?.intent).toBe('ride_summary');
     expect(summary?.text).toContain('12.40 km');
     expect(summary?.text).toContain('10.5 L of 15 L');
@@ -232,36 +231,6 @@ describe('TelemetryRingBuffer & prompt snapshot', () => {
     expect(prompt).toContain('ManifoldPressure(MAP)=58kPa');
     expect(prompt).toContain('InstantFuelEcon=44.2km/L');
     expect(prompt).toContain('CheckEngineLight(MIL)=OFF, DTCs=0');
-  });
-});
-
-describe('createCb350MockResponder', () => {
-  it('initializes Elm327Client, discovers PIDs, and answers batched sweeps', async () => {
-    const transport = new MockBluetoothTransport(createCb350MockResponder());
-    const profile = await transport.discoverGatt('MOCK-ELM327');
-    const endpoints = selectObdUartEndpoints(profile)!;
-    const client = new Elm327Client(transport, {
-      deviceId: 'MOCK-ELM327',
-      endpoints: {...endpoints, writeWithoutResponse: true},
-      interCommandDelayMs: 0,
-    });
-
-    await client.attach();
-    const report = await client.initialize();
-    expect(report.ecuConnected).toBe(true);
-    expect(report.supportedPids).toEqual(
-      expect.arrayContaining([
-        0x01, 0x03, 0x06, 0x0b, 0x0c, 0x0d, 0x0f, 0x11, 0x5c,
-      ]),
-    );
-
-    const multi = await client.queryMultiPids([0x0b, 0x0c, 0x0d, 0x11]);
-    expect(multi.rawResult.error).toBeNull();
-    expect(multi.decodedList?.map(d => d.pidNumber)).toEqual([
-      0x0b, 0x0c, 0x0d, 0x11,
-    ]);
-
-    await client.detach();
   });
 });
 

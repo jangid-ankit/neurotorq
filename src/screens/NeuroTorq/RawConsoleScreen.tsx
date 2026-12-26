@@ -3,12 +3,12 @@ import {ScrollView, StyleSheet, View} from 'react-native';
 import {Button, Card, Chip, Text, TextInput} from 'react-native-paper';
 
 import {useTheme} from '../../hooks';
-import {Elm327Client} from '../../obd/elm327Client';
+import type {RawConsoleClient} from '../../telemetry/TelemetryStore';
 import {RawCommandResult} from '../../obd/types';
 import {monoFont} from './theme';
 
 interface Props {
-  client: Elm327Client | null;
+  client: RawConsoleClient | null;
 }
 
 const PRESET_COMMANDS = [

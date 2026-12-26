@@ -88,8 +88,8 @@ export const NeuroTorqRideTab: React.FC = observer(() => {
         ecuConnected={Boolean(telemetryStore.connectedDeviceId)}
         isConnecting={Boolean(telemetryStore.connectingDeviceId)}
         connectionStatus={telemetryStore.statusMessage}
-        reconnecting={false}
-        reconnectAttempt={0}
+        reconnecting={telemetryStore.reconnecting}
+        reconnectAttempt={telemetryStore.reconnectAttempt}
         reconnectCountdownSec={null}
         loggingActive={telemetryStore.isRecording}
         loggingPaused={false}

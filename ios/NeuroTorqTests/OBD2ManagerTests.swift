@@ -70,6 +70,83 @@ final class OBD2ManagerTests: XCTestCase {
     XCTAssertEqual(ELMPidParser.formatMultiPidHex(fast), "010C0D0B1106")
   }
 
+  func testNativeRideLoggerFlushesCsvEmitsRollupAndSerializesNewRide() throws {
+    let tempDir = FileManager.default.temporaryDirectory
+      .appendingPathComponent("obd2_logger_\(UUID().uuidString)", isDirectory: true)
+    defer { try? FileManager.default.removeItem(at: tempDir) }
+
+    let logger = OBD2RideLogger(ridesDirectoryURL: tempDir)
+    var updates: [[String: Any]] = []
+    var rollups: [[String: Any]] = []
+    logger.onRideUpdate = { updates.append($0) }
+    logger.onRollup = { rollups.append($0) }
+
+    let startExp = expectation(description: "startRide")
+    var csvURL: URL?
+    logger.startRide(startedAtMs: 1_700_000_000_000, fuelModelRaw: "ols", milOn: false, dtcCount: 0, milDistanceKm: 0) { summary in
+      if let path = summary?.filePath { csvURL = URL(fileURLWithPath: path) }
+      startExp.fulfill()
+    }
+    wait(for: [startExp], timeout: 2.0)
+    XCTAssertNotNil(csvURL)
+
+    // Record 2 samples spanning 61s to trigger flush + 60s rollup
+    logger.record(OBDRideCsvSample(
+      timestampMs: 1_700_000_001_000, sweepMs: 120, rpm: 3000, speedKmh: 40,
+      mapKpa: 50, throttlePct: 20, stftB1Pct: 0, iatC: 30, oilTempC: 80,
+      fuelSys: "Closed (O2)", slowPidPolled: "", polledPids: "010C0D0B1106",
+      sweepHz: 5.0, cmdRateHz: 5.0, interCmdDelayMs: 0, writeNoResp: false,
+      appState: "background", screenAwake: false, sweepErrors: 0))
+    logger.record(OBDRideCsvSample(
+      timestampMs: 1_700_000_062_000, sweepMs: 125, rpm: 4000, speedKmh: 60,
+      mapKpa: 60, throttlePct: 30, stftB1Pct: 1.5, iatC: 31, oilTempC: 82,
+      fuelSys: "Closed (O2)", slowPidPolled: "015C", polledPids: "010C0D0B1106",
+      sweepHz: 5.0, cmdRateHz: 5.0, interCmdDelayMs: 0, writeNoResp: false,
+      appState: "background", screenAwake: false, sweepErrors: 0))
+
+    let stopExp = expectation(description: "stopRide")
+    logger.stopRide(endedAtMs: 1_700_000_063_000) { summary in
+      XCTAssertEqual(summary?.endedAtMs, 1_700_000_063_000)
+      XCTAssertEqual(summary?.maxRpm, 4000)
+      XCTAssertEqual(summary?.maxSpeedKmh, 60)
+      XCTAssertEqual(summary?.maxOilTempC, 82)
+      stopExp.fulfill()
+    }
+    wait(for: [stopExp], timeout: 2.0)
+
+    let contents = try String(contentsOf: XCTUnwrap(csvURL), encoding: .utf8)
+    let lines = contents.split(separator: "\n")
+    XCTAssertEqual(lines.count, 3) // header + 2 rows
+    XCTAssertEqual(String(lines[0]), OBD2RideLogger.csvHeader)
+    XCTAssertTrue(lines[1].contains("background"))
+    XCTAssertFalse(rollups.isEmpty)
+    XCTAssertEqual(rollups.first?["sampleCount"] as? Int, 2)
+
+    // Starting a new ride immediately after stopRide must succeed without clobbering the first CSV
+    let secondExp = expectation(description: "secondRide")
+    var secondURL: URL?
+    logger.startRide(startedAtMs: 1_700_000_070_000) { summary in
+      if let path = summary?.filePath { secondURL = URL(fileURLWithPath: path) }
+      secondExp.fulfill()
+    }
+    wait(for: [secondExp], timeout: 2.0)
+    XCTAssertNotEqual(secondURL, csvURL)
+    XCTAssertFalse(updates.isEmpty)
+  }
+
+  func testAutoReconnectRestorationAndBrownoutDebounce() {
+    let id = UUID()
+    let ours = [OBD2Manager.restorationID]
+    XCTAssertFalse(OBD2Manager.shouldRestore(nil, wasEnabled: true, savedID: id))
+    XCTAssertFalse(OBD2Manager.shouldRestore(["other"], wasEnabled: true, savedID: id))
+    XCTAssertFalse(OBD2Manager.shouldRestore(ours, wasEnabled: false, savedID: id))
+    XCTAssertFalse(OBD2Manager.shouldRestore(ours, wasEnabled: true, savedID: nil))
+    XCTAssertTrue(OBD2Manager.shouldRestore(ours, wasEnabled: true, savedID: id))
+
+    XCTAssertEqual(OBD2Manager.reconnectDelay(rapidDrop: false), 0)
+    XCTAssertEqual(OBD2Manager.reconnectDelay(rapidDrop: true), 1.5)
+  }
+
   func testSupportedPidBitmapAndMonitorStatusAndChunking() {
     let block0 = ELMPidParser.parseSupportedPidsBlock(rawText: "4100A43A8001", baseOffset: 0x00)
     XCTAssertEqual(block0, [0x01, 0x03, 0x06, 0x0B, 0x0C, 0x0D, 0x0F, 0x11, 0x20])
